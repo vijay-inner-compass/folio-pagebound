@@ -306,11 +306,15 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
   Vijay Kulkarni MUST check a sample by hand.
 - **FR-059**: Approved parsing, chunking and labelling settings for each type of filing MUST be kept together in
   one versioned place, with the rules for recognising that type.
-- **FR-060**: Each type of filing MUST have a default parser and a fallback parser.
+- **FR-060**: Each type of filing MUST have a default parser and a fallback parser. The fallback MUST be used when
+  the default parser fails or produces a doubtful table, and the parser used MUST be recorded. A table that was
+  doubtful with the default parser MUST stay flagged, even if the fallback reads it without a problem.
 - **FR-061**: At least two parsing failures MUST be shown beside the original page, and each fix MUST be tested
-  on a different page.
-- **FR-062**: Every question that is not completely answered MUST have a recorded cause: parsing, chunking,
-  labelling or search.
+  on a different page. Page images MUST be kept out of the repository. The committed report MUST give only the
+  file name and page number.
+- **FR-062**: Each of the 25 answerable questions that is not completely answered MUST have a recorded cause:
+  parsing, chunking, labelling, search, or golden answer in doubt. Vijay Kulkarni MUST confirm any golden answer
+  in doubt.
 
 **Keeping records**
 
@@ -442,7 +446,8 @@ company, file name and physical page are correct.
 - Pinecone is the only service the constitution currently approves to receive filing text. Another service
   needs a constitution change first.
 - We assume the golden answers are correct. If one is wrong, a good result is scored as a miss.
-- We assume the service allowance covers all planned experiments. If not, we run fewer experiments and say so.
+- We assume the service allowance covers all planned experiments. If not, we run fewer experiments and
+  say so, but never fewer than FR-027 to FR-029 require.
 - We assume the supplied filings are published documents with no confidential content. If not, they must not be
   sent to an outside service.
 
