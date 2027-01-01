@@ -10,7 +10,7 @@ All local data stays outside the repository.
 |---|---|
 | file ID | From the file's content, so a new name gives the same ID |
 | file names | Every name it was added under. For an upload, the original name and the cleaned name |
-| company, period, filing date | As found. A missing filing date is "not stated" |
+| company, period, filing date | As found. A missing period or filing date is "not stated". With no company, the filing goes to `needs review` and nothing is uploaded |
 | type | From the recognition rules, or "unknown" |
 | status | See below |
 | active settings version | The version analysts search |
@@ -65,7 +65,7 @@ A flag is never removed by the fallback parser.
 | Model call | Model, purpose, time, tokens, success |
 | Upload | File ID, settings version, sent, confirmed |
 | Removal | File ID, time, who asked |
-| Saved embedding | Key from model, settings and exact text; the vector |
+| Saved embedding | Key from model, embedding options (vector size and input type) and exact text; the vector. The settings version is not part of the key |
 
 Logs hold IDs and counts only.
 
@@ -73,7 +73,7 @@ Logs hold IDs and counts only.
 Time, question typed, record IDs returned in order, settings version.
 
 ## Setup
-Settings version; parsing, chunking and labelling choices for each filing type; recognition rules; scores; approved
+Settings version, which an approval or the token limit does not change; parsing, chunking and labelling choices for each filing type; recognition rules; scores; approved
 by and date. Only an approved setup is offered to analysts.
 
 ## Golden question and score
