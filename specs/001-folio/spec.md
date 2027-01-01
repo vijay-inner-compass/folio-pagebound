@@ -21,7 +21,8 @@ without its heading, period, unit or scope is incomplete evidence.
 - **Passage record**: the stored form of a passage, with its original text, added labels and source details.
 - **Setup**: one combination of parsing, chunking and labelling choices. Each has a settings version.
 - **Doubtful table**: a table in which one cell holds two or more amounts, a heading mixes years or amounts,
-  or a number on the page is missing from the extracted text.
+  a number on the page is missing from the extracted text, or the column headings or period are missing. A
+  missing unit alone does not make a table doubtful.
 - **Review**: a person looks at a filing, page or table that Folio could not handle with confidence.
 
 ## Clarifications
@@ -32,8 +33,10 @@ without its heading, period, unit or scope is incomplete evidence.
 - Q: How long must records be kept? → A: Until Vijay Kulkarni approves their deletion.
 - Q: How quickly must a filing be processed? → A: Before the next morning call. The actual time is measured and
   reported.
+- Q: By when must a filing be added to be ready for the next morning call? → A: By 6 pm.
 - Q: What makes a table doubtful? (OQ-1) → A: One cell holds two or more amounts, a heading mixes years or
-  amounts, or a number on the page is missing from the extracted text.
+  amounts, a number on the page is missing from the extracted text, or the column headings or period are
+  missing. A missing unit is shown as "not stated" but does not make the table doubtful on its own.
 - Q: Can a doubtful table be searched before a person checks it? (OQ-2) → A: Yes, with its flag.
 - Q: What can a reviewer do with a flagged item? (OQ-3) → A: Compare it with the original page, but not change
   it. Recording a review decision is out of the pilot.
@@ -41,9 +44,11 @@ without its heading, period, unit or scope is incomplete evidence.
   text, the filing goes to review. Otherwise it is processed and the pages without text are flagged.
 - Q: What happens to old records when the settings change? (OQ-5) → A: New records replace the old ones after the
   new ones are confirmed. An earlier search may then not show the same results.
+- Q: What happens if an update with new settings fails partway? → A: This is a known limit. An analyst may see
+  the same passage twice until the retry.
 - Q: Who names the fixed embedding model? (OQ-6) → A: The plan names it and Vijay Kulkarni approves it.
-- Q: Who scores the questions? (OQ-7) → A: A program scores every question using evidence marked before the
-  experiments. Vijay Kulkarni checks a sample by hand.
+- Q: Who scores the questions? (OQ-7) → A: A program scores the 25 answerable questions using evidence marked
+  before the experiments. Vijay Kulkarni checks a sample by hand.
 - Q: May typed questions be sent to an approved service? (OQ-8) → A: Yes, to the approved embedding service,
   because search cannot work without it. They are listed in the data sent.
 - Q: How is a filing added by mistake removed? (OQ-9) → A: Out of the pilot. Engineering removes it on request and
@@ -214,6 +219,8 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 | No filing date found | The result shows "not stated", and the filing is flagged. |
 | Unknown type or layout | Sent to a person with the reason. |
 | Table that continues on the next page | Kept with its headings and all its pages, or flagged. |
+| Table with missing column headings or period | Flagged as doubtful. |
+| Table with a missing unit | The unit is shown as "not stated". This alone does not make the table doubtful. |
 | Upload that stops halfway | The file shows as failed. Its stored passages stay searchable, with a warning, until the retry. |
 | Question the filings cannot answer | The three closest passages appear with the standard notice. |
 
@@ -232,8 +239,8 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
   Folio MUST process the filing and flag each page without text.
 - **FR-005**: After each run, Folio MUST show every file as succeeded, skipped, failed or needing review, with
   the reason for a failure or review.
-- **FR-006**: A filing MUST be processed before the next morning call. The actual time MUST be measured and
-  reported.
+- **FR-006**: A filing added by 6 pm MUST be ready before the next morning call. The actual time MUST be
+  measured and reported.
 
 **Keeping evidence whole**
 
@@ -244,9 +251,10 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 - **FR-009**: Added labels MUST be stored separately from the original text and marked as added.
 - **FR-010**: Evidence that spans pages MUST list every page, including pages that hold headings or footnotes.
 - **FR-011**: Folio MUST flag a doubtful table with its page and the reason, and MUST NOT silently repair it. A
-  table is doubtful when one cell holds two or more amounts, a heading mixes years or amounts, or a number on
-  the page is missing from the extracted text.
-- **FR-012**: Folio MUST NOT guess a missing heading, period, unit, filing date or explanation.
+  table is doubtful when one cell holds two or more amounts, a heading mixes years or amounts, a number on the
+  page is missing from the extracted text, or the column headings or period are missing.
+- **FR-012**: Folio MUST NOT guess a missing heading, period, unit, filing date or explanation. A missing unit
+  MUST be shown as "not stated" and does not make a table doubtful on its own.
 
 **Searching and checking**
 
@@ -289,8 +297,8 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 - **FR-032**: One default setup MUST be chosen. A different setup for a type of filing MUST be used only when
   the evidence is clear, which at least means a lead of more than one question.
 - **FR-033**: Each choice and its trade-off MUST be recorded so that the engineering lead can understand it.
-- **FR-056**: A program MUST score every question using evidence marked before the experiments. Vijay Kulkarni
-  MUST check a sample by hand.
+- **FR-056**: A program MUST score the 25 answerable questions using evidence marked before the experiments.
+  Vijay Kulkarni MUST check a sample by hand.
 
 **Keeping records**
 
@@ -408,6 +416,7 @@ company, file name and physical page are correct.
 - After an upload stops halfway, its stored passages stay searchable until the retry. The file shows as failed
   and its results carry a warning.
 - After a filing is processed with new settings, an earlier search may not show the same results.
+- After a failed update with new settings, an analyst may see the same passage twice until the retry.
 
 **Interpretation**
 
