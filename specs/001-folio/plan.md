@@ -87,8 +87,9 @@ the design from here on. It does not cover this breach, which is listed in secti
 
 **Blocking.** The golden dataset is kept in `data/golden/`, question files in `data/questions/` and marked evidence in
 `data/evidence/`. Git ignores all three. `.claude/settings.json` denies Claude Code's file tools access to them, and to
-two folders of the reference project: `Questions`, and `Reference/experiments/01_explore`, which holds its marked
-evidence. It does not stop:
+the reference project's `Questions` folder. In its `Reference` folder, only `src`, `tests` and `config` stay readable,
+for code reuse. Everything else there is denied, including `experiments` (which holds its marked evidence), `reports`,
+`specs` and `artifacts`. The setting does not stop:
 
 - a script that opens the files itself
 - other AI tools
@@ -248,6 +249,8 @@ logs never include the key. An unfinished filing shows as failed and can be retr
 
 - Tested code from Vijay's reference project is reused where it fits. Each reused part must meet this spec and have
   its own tests here. Results and settings from that project are not reused as evidence.
+- Some tests in the reference project contain real figures from the filings. Those figures MUST NOT be copied. Tests
+  here use made-up ones.
 - Nothing that was tuned on the 30 questions is reused, such as search or scoring settings. The evaluation report
   MUST say this, and say that:
   - an AI assistant read the golden dataset during the reference project
