@@ -2,7 +2,7 @@
 
 **Purpose:** to explain how the constitution and spec were reached, and why each main decision was made. Use it to prepare for the demo questions.
 
-**Status on 2027-01-01:** constitution v1.1.1 with 11 rules; spec with 64 requirements and 13 success criteria. The plan, code and experiments come next, so this document contains no results from Folio Pagebound itself.
+**Status on 2027-01-01:** constitution v1.2.0 with 11 rules; spec with 64 requirements and 13 success criteria. The plan, code and experiments come next, so this document contains no results from Folio Pagebound itself.
 
 **Where the numbers come from:** figures marked † come from an earlier reference build on the same 10 filings. They helped us write the requirements. They are not results of this project.
 
@@ -78,8 +78,9 @@ A rule had to pass three checks:
 | 1.0.0 | Ten rules | First approved version |
 | 1.1.0 | Added rule XI | No rule covered code quality or testing |
 | 1.1.1 | Rule VI now says "when run with the same settings version" | New settings replace old records on purpose, so the first wording was too strict |
+| 1.2.0 | Rule IX now lets AI coding assistants read the 10 supplied public filings, and output made from them, during development only | Development support. The filings are public. A real client must approve this before its own files are used |
 
-Adding a rule raises the middle number. Clarifying one raises the last.
+Adding or expanding a rule raises the middle number. Clarifying one raises the last.
 
 ### What we kept out of the constitution
 
@@ -94,14 +95,16 @@ Adding a rule raises the middle number. Clarifying one raises the last.
 ## 4. What we discovered, and what it changed
 
 ### Search cannot know that an answer is missing
-We first wrote that Folio should say "insufficient evidence". We tested the idea with a question the filings cannot answer: ARCA's cash at the end of 2024. The search returned a sentence saying that the company **believed** its cash would last until the middle of fiscal year 2024. It looks like an answer, but it is a forecast.
+We first wrote that Folio should say "insufficient evidence". We tested the idea with a question the filings cannot answer. The search returned a sentence about what a company **believed** would happen. It looks like an answer, but it is a forecast.
 
 The similarity score does not help either:
 
-| Question | Has an answer? | Top score † |
-|---|---|---:|
-| Why did BCB's cash fall? | Yes | 0.557 |
-| Medallion's return on equity for one segment | No | 0.676 |
+| Kind of question | Top score † |
+|---|---:|
+| One that the filings answer | 0.557 |
+| One that the filings cannot answer | 0.676 |
+
+The question without an answer scored higher, so a high score does not mean that the answer is there.
 
 **Decision:** show the three closest passages with a fixed notice, and let the analyst decide (FR-017).
 
@@ -166,7 +169,7 @@ More pages will be added in the plan.
 |---|---|
 | Which rule matters most? | Rule I. Without the year, unit and company, a correct number still misleads |
 | Which rules are yours and not the client's? | Rule XI, the near-tie in rule V, approved services in rule IX, and model calls in rule X |
-| Did the constitution change? | Yes, twice. Each change has a version and a reason |
+| Did the constitution change? | Yes, three times. Each change has a version and a reason |
 | Why write a constitution first? | So that later choices can be checked against rules we agreed before we had results |
 | Why does Folio not say "no answer found"? | It cannot know. Scores for answerable and unanswerable questions overlap |
 | Why not correct a wrong table automatically? | A wrong repair looks the same as a right one |
@@ -174,8 +177,8 @@ More pages will be added in the plan.
 | Why 18 out of 25? | It is our own target. We set it before our experiments, and we explain any miss |
 | What happens if an upload fails? | The file shows as failed, results carry a warning, and a retry adds no duplicates |
 | Where does AI make a decision? | It reads tables and turns text into numbers. A person makes every final judgement |
-| What leaves this computer? | Filing text and typed questions, and only to the approved service |
-| How do you handle personal data? | Emails and phone numbers in questions can be masked. Names are not detected, and we say so |
+| What leaves this computer? | Folio sends filing text and typed questions only to the approved service. During development, AI coding assistants may also read the 10 supplied public filings |
+| How do you handle personal data? | Masking emails and phone numbers in typed questions is optional and not built yet. Until it is, questions are sent and saved as typed. Names would not be detected even with masking, and we say so |
 | Which requirement are you least sure about? | Whether the rules will recognise a filing type they have never seen |
 
 ## 9. What we do not know yet

@@ -1,0 +1,79 @@
+# Data Model: Folio
+
+**Date**: 2027-01-01 | **Plan**: [plan.md](./plan.md)
+
+Describes what is kept, not its exact layout. Local records are in SQLite, and search history is in a separate file.
+All local data stays outside the repository.
+
+## Filing
+| Field | Rule |
+|---|---|
+| file ID | From the file's content, so a new name gives the same ID |
+| file names | Every name it was added under |
+| company, period, filing date | As found. A missing filing date is "not stated" |
+| type | From the recognition rules, or "unknown" |
+| status | See below |
+| active settings version | The version analysts search |
+
+**Status**: `new` → `processing` → `succeeded`, `failed` or `needs review`. `failed` → `processing` on retry. A
+skipped run does not change the status. `succeeded` requires sent = confirmed.
+
+## Passage
+| Field | Rule |
+|---|---|
+| record ID | File ID + settings version + position. The same input always gives the same ID |
+| original text | Exactly as in the filing. Never edited |
+| added text | Labels, repeated headings and moved footnotes, each marked as added |
+| embedded text | What was sent to the model, so a result can be explained |
+| kind | Table or commentary |
+| pages | Every physical page, including heading and footnote pages |
+| section path | Main heading and sub-heading |
+| heading level | Main, sub or unclear, and what it was based on: numbering, position or font |
+| contains a figure | If yes, currency, unit and scope must be shown, or "not stated" |
+| part number | When a table or a long text section is split |
+| table ID, `has_footnotes`, footnote page | Tables only |
+| parent ID | Parent-child only. Points to a sub-section |
+
+## Table
+Title, row and column headings, periods, unit and where it was found, currency, scope, footnotes, all pages, parser
+used, and both readings when the fallback ran. Values keep brackets and signs as printed. Analysts see the fallback's reading, flagged, or
+Docling's if the fallback failed or is also doubtful.
+
+## Sub-section (parent-child only)
+ID, heading path, full original text, pages.
+
+## Flag
+Filing, page, table ID if any, and one reason:
+
+- two or more amounts in one cell
+- heading mixes years or amounts
+- number missing from the extracted text
+- column headings or period missing
+- units disagree
+- unclear link between pages
+- page without text
+
+A flag is never removed by the fallback parser.
+
+## Records
+| Record | Fields |
+|---|---|
+| Filing run | File ID, settings version, start time, processing time, result, failure reason |
+| Model call | Model, purpose, time, tokens, success |
+| Upload | File ID, settings version, sent, confirmed |
+| Removal | File ID, time, who asked |
+| Saved embedding | Key from model, settings and exact text; the vector |
+
+Logs hold IDs and counts only.
+
+## Search (kept separately from the logs)
+Time, question typed, record IDs returned in order, settings version.
+
+## Setup
+Settings version; parsing, chunking and labelling choices for each filing type; recognition rules; scores; approved
+by and date. Only an approved setup is offered to analysts.
+
+## Golden question and score
+Question ID; answerable or not; marked evidence (text and pages); and for each experiment: completeness, hit,
+source accuracy, misleading matches, cause if incomplete, and hand-check result. Parent-child also has a child-only
+score. Questions and evidence are never committed.

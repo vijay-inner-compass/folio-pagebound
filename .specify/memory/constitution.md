@@ -67,7 +67,11 @@
 
 - API keys MUST be read from environment variables and MUST NOT appear in code, logs or the repository.
 - Supplied PDFs, question files and the golden dataset MUST NOT be committed.
-- Filing text MUST go only to approved services; for this pilot that is Pinecone.
+- Folio MUST send filing text only to approved services; for this pilot that is Pinecone.
+- For this pilot, AI coding assistants MAY read the 10 supplied public filings, and output made from
+  them, during development only. They MUST NOT read the golden dataset, question files, keys or any
+  other client file.
+- A real client MUST approve the use of AI coding assistants before its files are used.
 - A new service MUST be approved and added here first.
 
 **Why:** a leaked key or client file cannot be taken back.
@@ -102,4 +106,4 @@ analysts make decisions using incorrect information.
   one, PATCH clarifies wording.
 - Every feature plan is checked against these principles before work starts.
 
-**Version**: 1.1.1 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
+**Version**: 1.2.0 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01

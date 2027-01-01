@@ -1,1 +1,31 @@
 # folio-pagebound
+
+Folio turns company filings into searchable evidence that leads back to its page. An analyst types a question, sees
+the three closest passages with their company, period and unit, and opens the exact PDF page to check them. Folio
+finds evidence. It does not write answers.
+
+It is a pilot for Marrow Street Research, a fictional client, using 10 public company filings in English.
+
+**Status:** planning. Nothing has been built yet.
+
+| Document | What it holds |
+|---|---|
+| [Constitution](.specify/memory/constitution.md) | The 11 rules that must always be true |
+| [Spec](specs/001-folio/spec.md) | What Folio must do, and how we will know it works |
+| [Plan](specs/001-folio/plan.md) | How it will be built and tested |
+| [Journey](Docs/constitution-and-spec-journey.md) | Why the main decisions were made |
+
+## Use of AI assistants
+
+AI coding assistants are used in development. Since constitution v1.2.0 (1 January 2027), they may read the 10 supplied
+public filings, and output made from them, during development only. Three uses fall outside that approval:
+
+- AI assistants read filing pages before the approval was given.
+- An AI assistant read the golden dataset (the 30 test questions and answers) while building an earlier reference
+  project.
+- After v1.2.0 was approved, an AI assistant also searched the golden dataset by script and opened part of the
+  reference project's marked evidence. This broke rule IX, and was stopped.
+
+For this reason, nothing that was tuned on the 30 questions is reused from the reference project.
+
+Filings, question files, the golden dataset and keys are not stored in this repository.

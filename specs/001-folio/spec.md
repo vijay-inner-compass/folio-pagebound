@@ -9,7 +9,7 @@
 **Input**: Feature description supplied by Vijay Kulkarni on 2027-01-01: "Folio turns company filings into
 searchable evidence that leads back to its page." Background is in
 [project-understanding.md](../../Docs/project-understanding.md). The rules in the
-[constitution](../../.specify/memory/constitution.md) (v1.1.1) apply throughout.
+[constitution](../../.specify/memory/constitution.md) (v1.2.0) apply throughout.
 
 **Why this matters**: An analyst at Marrow Street Research searched for "operating margin" and saw 14.2% and
 17.6% without their years. The figures were correct, but the analyst read them the wrong way round. A number
@@ -333,8 +333,8 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 - **FR-041**: Keys MUST come from the environment and MUST NOT appear on screen, in errors, in logs or in the
   repository.
 - **FR-042**: Supplied PDFs, question files and the golden dataset MUST NOT be published or committed.
-- **FR-043**: Filing text and typed questions MUST go only to approved services, and each service MUST be named
-  with what it receives. Typed questions are sent to the approved embedding service so that search can work.
+- **FR-043**: Folio MUST send filing text and typed questions only to approved services, and each service MUST be
+  named with what it receives. Typed questions are sent to the approved embedding service so that search can work.
 - **FR-044**: Folio MUST run on one computer and MUST NOT be open to the network.
 - **FR-045**: The operating guide MUST explain how a key's owner replaces it after a leak.
 - **FR-063**: When an outside service fails, refuses a key or reaches its limit, Folio MUST show a plain message
@@ -360,7 +360,7 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 | A figure with the wrong year | The year stays with its figure | Missing headings are flagged |
 | Duplicate records | A new file adds records | A second run adds zero |
 | An upload that stops halfway | The retry confirms all records | Before the retry, the file shows failed and its results carry a warning |
-| A lost minus sign | (6,474) keeps its brackets | 6,474 without brackets is not accepted |
+| A lost minus sign | (1,234) keeps its brackets | 1,234 without brackets is not accepted |
 | A wrong page | The named page contains the figure | A page without the figure is not accepted |
 
 **Deliverables**
@@ -443,8 +443,8 @@ company, file name and physical page are correct.
 **Dependencies**
 
 - The 10 PDFs and the 30 golden questions are supplied by the client and kept outside the repository.
-- Pinecone is the only service the constitution currently approves to receive filing text. Another service
-  needs a constitution change first.
+- Pinecone is the only service to which the constitution currently allows Folio to send filing text. Another
+  service needs a constitution change first.
 - We assume the golden answers are correct. If one is wrong, a good result is scored as a miss.
 - We assume the service allowance covers all planned experiments. If not, we run fewer experiments and
   say so, but never fewer than FR-027 to FR-029 require.
