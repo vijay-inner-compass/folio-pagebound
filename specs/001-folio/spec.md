@@ -9,7 +9,7 @@
 **Input**: Feature description supplied by Vijay Kulkarni on 2027-01-01: "Folio turns company filings into
 searchable evidence that leads back to its page." Background is in
 [project-understanding.md](../../Docs/project-understanding.md). The rules in the
-[constitution](../../.specify/memory/constitution.md) (v1.1.0) apply throughout.
+[constitution](../../.specify/memory/constitution.md) (v1.1.1) apply throughout.
 
 **Why this matters**: An analyst at Marrow Street Research searched for "operating margin" and saw 14.2% and
 17.6% without their years. The figures were correct, but the analyst read them the wrong way round. A number

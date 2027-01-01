@@ -1,13 +1,3 @@
-<!--
-Sync Impact Report (temporary: remove before committing)
-- Version change: 1.0.0 → 1.1.0 (MINOR: one principle added)
-- Reason for the amendment: security, code quality
-- Modified principles: none (I to X unchanged)
-- Added sections: Principle XI, Tests catch silent failures
-- Removed sections: none
-- Follow-up TODOs: none
--->
-
 # Folio Pagebound Constitution
 
 ## Core Principles

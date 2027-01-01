@@ -1,0 +1,11 @@
+/data/
+/Questions/
+/Project Input Information/
+*.pdf
+*.mp3
+.env
+*.key
+.venv/
+__pycache__/
+artifacts/
+*.sqlite
