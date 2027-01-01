@@ -2,7 +2,7 @@
 
 **Purpose:** to explain how the constitution, spec and plan were reached, and why each main decision was made. Use it to prepare for the demo questions.
 
-**Status on 2027-01-01:** constitution v1.2.0 with 11 rules; spec with 72 requirements and 17 success criteria; plan approved, with all 21 plan questions answered. Tasks, code and experiments come next, so this document contains no results from Folio Pagebound itself.
+**Status on 2027-01-01:** constitution v1.2.0 with 11 rules; spec with 72 requirements and 17 success criteria; plan approved, with all 26 plan questions answered. Tasks, code and experiments come next, so this document contains no results from Folio Pagebound itself.
 
 **Where the numbers come from:** figures marked † come from an earlier reference build on the same 10 filings. They helped us write the requirements. They are not results of this project.
 
@@ -30,7 +30,7 @@ flowchart LR
 | Spec | What must Folio do, and how will we know it works? | User stories, requirements, success criteria |
 | Clarify | What did we leave open? | 14 answers recorded in the spec |
 | Check | Do the files agree with each other, and with the client? | Gaps found and fixed |
-| Plan | How do we build it and compare the methods fairly? | `plan.md`, with 21 questions answered |
+| Plan | How do we build it and compare the methods fairly? | `plan.md`, with 26 questions answered |
 | Plan review | Does the plan follow every rule, and what did it miss? | A heading rule, constitution v1.2.0, and new rules for units and scope |
 
 **How we decided where something belongs**
@@ -171,7 +171,7 @@ The plan adds more pages (section 8). Their correct values are still to be writt
 
 ## 8. How we reached the plan
 
-The plan says how Folio will be built and tested. Planning raised 21 questions. All are answered in the [plan](../specs/001-folio/plan.md). These are the 15 points that shaped it most.
+The plan says how Folio will be built and tested. Planning raised 21 questions, and the tasks raised 5 more. All are answered in the [plan](../specs/001-folio/plan.md). These are the 15 points that shaped it most.
 
 ### Reading the filings
 

@@ -68,7 +68,8 @@ Filings are in English only.
 ### PDF upload on the local page
 - **Decision**: Folio checks the file's content itself, cleans the name, and saves the file to the intake folder.
 - **Rationale**: a file name does not prove that a file is a PDF.
-- **Also**: Streamlit allows 200 MB per file by default, and the limit can be changed. Folio sets it to 50 MB (Q21).
+- **Also**: Streamlit allows 200 MB per file by default, and the limit can be changed. It stays above 50 MB, so that
+  Folio itself refuses a larger file and records it (Q21, FR-069).
   The largest supplied filing is 1.6 MB.
 - Source: [file uploader](https://docs.streamlit.io/develop/api-reference/widgets/st.file_uploader)
 

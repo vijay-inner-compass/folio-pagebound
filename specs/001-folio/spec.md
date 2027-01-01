@@ -210,19 +210,28 @@ flags and find the page and reason for each doubtful table.
 
 ---
 
-### User Story 6 - See activity on one page (Priority: P6, optional)
+### User Story 6 - See audit and AI use in one place (Priority: P6, optional)
 
-Operations and reviewers can use one simple page to see searches, runs, flags and failures.
+Operations and reviewers can open one read-only area, "Audit and AI use", to see the settings in use, the AI models and
+all recorded activity.
 
-**Why this priority**: It is convenient, but the same records must be readable without it. Runs, flags and failures
-are now part of the required local page (FR-071). Only the list of searches stays optional.
+**Why this priority**: It is convenient, but the same records must be readable without it. Runs, failures and flags are
+already part of the required local page (FR-071).
 
-**Independent Test**: Open the page after one search, one successful run and one failed run, and find all three.
+**Independent Test**: After one search, one successful run and one failed run, open the area. Find all three, newest
+first, with the settings in use and every AI model.
 
 **Acceptance Scenarios**:
 
-1. **Given** recorded activity, **When** a person opens the page, **Then** they see searches, runs, flags and
-   failures, and no keys or full filing text.
+1. **Given** recorded activity, **When** a person opens the area, **Then** they see searches, runs, uploads, model calls,
+   flags, removals and refused uploads, newest first.
+2. **Given** a search in the list, **When** a person looks at it, **Then** the typed question is not shown. No entry
+   shows a key or full filing text.
+3. **Given** an approved setup, **When** a person opens the area, **Then** they see its settings version, who approved it
+   and when. Without an approval, they see "Not approved yet".
+4. **Given** the AI models in use, **When** a person opens the area, **Then** they see each model's name, purpose, where
+   it runs and what it receives, and the sentence "No AI model writes, explains or judges a figure".
+5. **Given** the area is open, **When** a person uses it, **Then** they cannot change anything.
 
 ---
 
@@ -400,7 +409,14 @@ are now part of the required local page (FR-071). Only the list of searches stay
 
 **Optional**
 
-- **FR-053**: Folio MAY provide one simple page showing searches, runs, flags and failures.
+- **FR-053**: Folio MAY provide one read-only area on the local page, called "Audit and AI use". If it does, the area MUST
+  show:
+  - the settings version in use, and who approved it and when, or "Not approved yet"
+  - each AI model's name, purpose, where it runs and what it receives, with the sentence "No AI model writes, explains or
+    judges a figure"
+  - searches, runs, uploads, model calls, flags, removals and refused uploads, newest first, from the existing records
+
+  It MUST NOT show keys, full filing text or typed questions.
 - **FR-064**: Before a typed question is sent to an outside service, Folio MAY mask email addresses and phone
   numbers in it. If it does, it MUST tell the user and save only the masked version in the search history, in
   place of the question typed (FR-021).
@@ -425,8 +441,10 @@ are now part of the required local page (FR-071). Only the list of searches stay
   plan. Any other file MUST NOT be saved, MUST show as failed with the reason, and MUST be recorded.
 - **FR-070**: The page MUST clean each file name before saving, MUST record the original name, and MUST NOT overwrite
   an existing file.
-- **FR-071**: The local page MUST have three areas: Add filings, Search, and Status and flags. It MUST be clean and
-  consistent, and use plain wording.
+- **FR-071**: The local page MUST have three areas: Add filings, Search, and Status and flags. The
+  optional area in FR-053 MAY join them. The page MUST be clean and
+  consistent, and use plain wording. Status MUST NOT be shown by colour
+  alone.
 - **FR-072**: Only one run MUST be in progress at a time, whether it was started on the page or by the command.
 
 ### Key Entities

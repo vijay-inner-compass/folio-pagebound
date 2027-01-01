@@ -1,9 +1,9 @@
 # Implementation Plan: Folio, searchable evidence from company filings
 
-**Branch**: `002-plan` | **Date**: 2027-01-01 | **Spec**: [spec.md](./spec.md)
+**Branch**: `003-build` | **Date**: 2027-01-01 | **Spec**: [spec.md](./spec.md)
 
-**Status**: Approved by Vijay Kulkarni on 2027-01-01. All 21 plan questions are answered. Tasks come next. No code
-until he has reviewed the tasks and given the go-ahead.
+**Status**: Approved by Vijay Kulkarni on 2027-01-01. All 21 plan questions are answered. Q22 to Q26
+were added the same day, with the tasks. No code until he has reviewed the tasks and given the go-ahead.
 
 ## Summary
 
@@ -27,7 +27,8 @@ spec is followed:
 **Primary Dependencies**: Docling (default parser), pdfplumber (fallback parser and independent page text),
 Pinecone (embedding and search), Streamlit (local page on this computer only)
 
-**Storage**: Pinecone index `folio-pagebound`, one namespace per experiment and one called `live`. SQLite on this
+**Storage**: Pinecone index `folio-pagebound`, one namespace per experiment, one called `live`, and
+one called `trial` for records made before a setup is approved. SQLite on this
 computer holds original text, labels, runs, flags and saved embeddings. Search history is kept in a separate file.
 
 **Testing**: Offline tests with made-up filings and a stand-in for Pinecone, using pytest
@@ -89,7 +90,8 @@ the design from here on. It does not cover this breach, which is listed in secti
 `data/evidence/`. Git ignores all three. `.claude/settings.json` denies Claude Code's file tools access to them, and to
 the reference project's `Questions` folder. In its `Reference` folder, only `src`, `tests` and `config` stay readable,
 for code reuse. Everything else there is denied, including `experiments` (which holds its marked evidence), `reports`,
-`specs` and `artifacts`. The setting does not stop:
+`specs` and `artifacts`. The first build tasks add `data/intake/`, `data/live/`, `data/experiments/` and `.env`, before
+those folders hold anything (Q26). The setting does not stop:
 
 - a script that opens the files itself
 - other AI tools
@@ -107,7 +109,8 @@ himself, and shares only totals, scores by question ID and causes of a miss.
 3. **Sort** it by content into a type, based on its document form. Unknown type, or not in English: send to a
    person with the reason.
 4. **Parse** with Docling, test every table for doubt, and use pdfplumber where needed.
-5. **Chunk** and **label** using the approved settings for that type.
+5. **Chunk** and **label** using the approved settings for that type. If no company is found, send to review with the
+   reason. Nothing is uploaded, because every result must name its company (rule II).
 6. **Embed**, reusing saved embeddings.
 7. **Upload**, then confirm every record by its ID.
 8. **Finish**: mark as succeeded only when sent equals confirmed. Then remove records from the old settings.
@@ -128,7 +131,7 @@ Steps 4 to 7 can fail. The file then shows as failed with the reason, and a retr
   Otherwise the table is flagged. Incyte 42-43 has neither mark, so its expected result is a flag.
 - **Heading levels**: Docling gives main headings and sub-headings the same level. A separate rule finds the level
   from numbering, position and font in the PDF. If the level is unclear, that is recorded and not guessed. Vijay
-  writes this rule. It is tested on Medallion 28-29 and Armadale 32-33.
+  writes this rule. If it does not pass after 45 minutes, the assistant finishes it, and Vijay reviews and explains it. It is tested on Medallion 28-29 and Armadale 32-33.
 
 **Parser comparison**, both parsers on the same pages:
 
@@ -197,18 +200,20 @@ default, so the plan sets it to return an error instead.
 - **Model**: `llama-text-embed-v2`, hosted by Pinecone, in every experiment. Approved by Vijay Kulkarni on
   2027-01-01 because it fits the largest table by estimate, keeps filings inside Pinecone, and worked on all 10
   filings in the reference project. It has not been compared with other models.
-- **Saved embeddings** are keyed by model, settings and exact text. Structure-aware and parent-child use the same
+- **Saved embeddings** are keyed by model, embedding options (vector size and input type) and exact text,
+  not by settings version. Structure-aware and parent-child use the same
   table chunks, so those are embedded once.
 - **Token control**: 500,000 tokens per run until E1 is measured, then set again. E1 may need several runs. Each run
   continues from the saved embeddings, so nothing is embedded twice. A filing cut off by the limit is not marked
-  complete, and E1 is scored only when every filing is complete. The report gives the total tokens and time for
+  complete, and E1 is scored only when every filing is complete and all 25 questions are marked. The report gives the total tokens and time for
   E1 across all its runs. The limit is then set again. Tokens are estimated cautiously
   before sending, kept below 2,048 per input, and checked against Pinecone's reported use.
 - **Record IDs** come from the file's content, settings version and position in the filing. Uploading again
   overwrites the same records and adds none.
 - **Confirmation** reads records back by ID. A total count is not enough, and new records can take a moment to
   appear.
-- **Settings version** changes whenever a rule that affects passages changes, including the code for that rule.
+- **Settings version** changes whenever a rule that affects passages changes, including the code for that rule. An
+  approval or a new token limit does not change it.
 - **Warnings and flags** are looked up on this computer at search time, so they are always current.
 
 ### 6. Experiments
@@ -225,12 +230,18 @@ default, so the plan sets it to return an error instead.
 - Parent-child fetches the three closest children and shows their sub-sections in that order. If two share a
   sub-section, nothing extra is fetched, but it is counted.
 - Parent-child has an official score on the sub-section shown, and a second score on the child alone.
+- **Upload and scoring are separate.** Uploading is preparation: it searches nothing and gives no result. It may run once
+  the parser and heading rule are settled and the five quick-check questions are marked. An experiment starts with its
+  first search. No search or scoring until all 25 answerable questions are marked.
+- **Sample check before any experiment upload**: Vijay reads 5 passages from each of 3 filings for each chunking method
+  on this computer, and approves the upload. It uses no search and no tokens.
 - A quick check on five questions comes first. Then all 30 are run in every experiment: 25 scored by program, 5
   reviewed by hand. Vijay runs these himself, because the programs open the question files and marked evidence.
 - Reported: evidence completeness, Hit Rate@3, source-page accuracy, misleading matches, processing time, tokens,
   the cause of every incomplete answer, and rejected options.
 - Reports and tests in the repository MUST NOT show golden answers, or figures listed by question ID. A report may
-  give a question's ID with its score and the cause of a miss. Full details stay in `data/`.
+  give a question's ID with its score and the cause of a miss. It lists IDs only for incomplete answers, because a full list would show which questions have no
+  answer. Full details stay in `data/`.
 - Target: complete evidence for at least 18 of 25 (SC-002).
 
 **Vijay's prediction, written before any results:**
@@ -268,13 +279,59 @@ A PDF that is corrupted or password-protected is saved and then goes to review, 
 
 **Status and flags** shows runs, failures and flags, and a flagged item beside its original page.
 
+**Audit and AI use** (FR-053) is an optional, read-only fourth area. It is built only after all the required work. It shows:
+
+- the settings in use: version, and who approved it and when, or "Not approved yet"
+- the AI models, read from the same list as the report, with the sentence "No AI model writes, explains or judges a
+  figure"
+- all activity from the existing records, newest first. A search shows its time, settings version and record IDs, but not
+  the typed question
+
+It adds no new records, and shows no keys or full filing text.
+
 **Search.** Each search shows three passages, the standard notice, known weaknesses, and everything in the
 [result contract](./contracts/search-result.md). A reviewer can trace a result to its original text, labels, page
 and settings version, and open the PDF, but cannot change anything. Only an approved setup is offered to analysts,
-from the `live` namespace.
+from the `live` namespace. Before that, records go to `trial` and the page says "Not approved yet. Do not rely on these
+results".
 
 The page accepts connections from this computer only, and its usage reporting is turned off. It has no logins, roles,
 server hosting or chatbot. These are out of scope for the pilot.
+
+#### Page design
+
+**Colours**, in a light theme:
+
+| Use | Colour |
+|---|---|
+| Page | #F6F8FA |
+| Cards | #FFFFFF |
+| Text | #1F2937 |
+| Muted text | #556070 |
+| Buttons and links | #1F5F7A, with white button text |
+
+| Status | Text | Background |
+|---|---|---|
+| Succeeded | #1E6B4A | #E6F3EC |
+| Warning or flag | #7A4F00 | #FFF3D6 |
+| Failed | #9B2C22 | #FCEBE9 |
+| Needs review | #4B4A8F | #ECECF8 |
+| Skipped | #4B5563 | #EDF0F3 |
+
+The status word is always shown too, never colour alone (FR-071).
+
+- **Layout**: one clear font, body text of at least 16px, generous spacing, and one main button in each area.
+- **Search results**: each result is a card, in this order:
+  1. Company, period and page. File name and filing date go just below.
+  2. Any flag or warning.
+  3. The passage. When it contains a figure, its currency, unit and scope are shown with it.
+  4. A section that opens on click, with the added labels and the trace.
+
+  Everything FR-015 requires stays visible without a click.
+- **Tables**: numbers are right-aligned. Signs and brackets stay exactly as in the filing.
+- **Messages**: a helpful message when there is nothing to show yet, and while a file is processing.
+- **Styling**: Streamlit's own theme settings first, with as little custom CSS as possible. No animations, gradients or
+  decorative charts.
 
 ### 8. When an outside service fails
 
@@ -292,10 +349,12 @@ logs never include the key. An unfinished filing shows as failed and can be retr
   - an AI assistant read the golden dataset during the reference project
   - after v1.2.0 was approved, an AI assistant searched the golden dataset by script and opened part of the reference
     project's marked evidence, which broke rule IX and was stopped
-- Vijay writes the heading rule himself.
+- Vijay writes the heading rule himself, with a limit of 45 minutes. If it does not pass by then, the assistant finishes
+  it, and Vijay reviews and explains it.
 - The README MUST state:
   - which parts were reused from the reference project
   - that AI coding assistants were used in development
+  - who finished the heading rule, if the assistant had to complete it
   - that AI assistants read filing pages before the approval in constitution v1.2.0
   - that an assistant also read the golden dataset while building the reference project
   - the rule IX breach after v1.2.0 was approved
@@ -313,7 +372,7 @@ pilot.
 | An AI assistant read the golden dataset while building the reference project | Disclosed in the README and in the evaluation report. Nothing tuned on the 30 questions is reused. Some influence may remain, so scores may look better than on new questions |
 | After v1.2.0 was approved, an AI assistant searched the golden dataset by script and opened part of the reference project's marked evidence | This broke rule IX, and was stopped. Disclosed in the README and in the evaluation report. To be told to the client. Access is now denied in `.claude/settings.json`, within the limits given under the Constitution Check |
 | The blocking setting does not stop scripts, other AI tools, or Claude Code sessions opened in another project | Accepted by Vijay on 2027-01-01, with no extra check. AI assistants must not run a script that opens the blocked folders. Vijay runs the experiments and the scoring program himself |
-| The filings are public but include names of directors and officers | Stored in Pinecone in the US for this pilot only, and deleted after assessment. Vijay approves the deletion (FR-040) and it is recorded (FR-057). A real client needs a privacy review first |
+| The filings are public but include names of directors and officers | Stored in Pinecone in the US for this pilot only, and deleted only after the assessment is confirmed as finished. Vijay approves the deletion (FR-040) and it is recorded (FR-057). A real client needs a privacy review first |
 | The local page has no login, so anyone who can use this computer can add filings and search | Known limit of the pilot. Logins and roles are out of scope |
 | English filings only | Other languages need approval (rule VIII) |
 
@@ -362,14 +421,18 @@ Each step ends with something Vijay can check. Tasks come later, from `/speckit-
 
 1. Write the expected values. The plan was approved on 2027-01-01.
 2. Parser comparison, heading rule and parser choice.
-3. Workflow for one filing, with reruns, retries and the ten tests.
-4. On 2 January 2027, Vijay checks the golden dataset against the filings by hand, and marks the
-   exact evidence text, pages, periods, units and stated scope. It is kept in `data/evidence/`, which Git ignores.
-   Any golden answer in doubt is recorded. This must finish before E1.
-5. Vijay runs E1, in several runs if needed, and reports its total tokens and time.
-6. Vijay runs and scores E2, E3 and E4. Compare the results and choose a default.
-7. Approval, live setup, local page (upload, search, status and flags), operating guide, reports and demo. Upload is
-   built only after the command workflow in step 3 works.
+3. Workflow for one filing, with reruns, retries and the ten tests. It may start before step 2 is finished, using the
+   default parser (Q23).
+4. From the evening of 1 January 2027, Vijay checks the golden dataset against the filings by hand, and marks the exact
+   evidence text, pages, periods, units and stated scope. The five quick-check questions come first. It is kept in
+   `data/evidence/`, which Git ignores. Any golden answer in doubt is recorded.
+5. Once step 2 is finished and the five are marked, Vijay uploads E1, in several runs if needed, and reports its total
+   tokens and time. Then he uploads E2, E3 and E4. This may run while he marks the other evidence. Nothing is searched.
+6. After all 25 questions are marked, Vijay runs the quick check and scores E1 to E4. Compare the results and choose a
+   default.
+7. Local page (upload, search, status and flags). It is built only after the command workflow in step 3 works, and may
+   be built during steps 4 to 6.
+8. Approval, live setup, operating guide, reports and demo.
 
 ## Decisions on the plan questions
 
@@ -387,9 +450,9 @@ Answered by Vijay Kulkarni on 2027-01-01.
 | Q8 | Live search | A new "live" namespace, reusing saved embeddings |
 | Q9 | Pages that test parsing fixes | Engineering proposes, Vijay approves |
 | Q10 | Supporting tools | SQLite, pytest and Streamlit |
-| Q11 | Optional activity page and masking | Left out until the required work is done. Runs, flags and failures are now on the required local page, so only the list of searches and masking stay optional |
+| Q11 | Optional activity page and masking | Left out until the required work is done. Runs, flags and failures are now on the required local page, so only the "Audit and AI use" area (FR-053) and masking stay optional |
 | Q12 | Counting tokens before sending | A cautious estimate, checked against Pinecone's reported use |
-| Q13 | Golden dataset | It has source pages and a summary of the evidence, not exact text. Vijay checks and marks the evidence by hand on 2 January 2027, before E1 |
+| Q13 | Golden dataset | It has source pages and a summary of the evidence, not exact text. Vijay checks and marks the evidence by hand from the evening of 1 January 2027, before any search or scoring (Q24) |
 | Q14 | May AI coding assistants read filing pages? | Yes, within rule IX (v1.2.0): the 10 supplied filings and output made from them, during development only |
 | Q15 | One paragraph over the token limit | Split between sentences, with the same label and parent |
 | Q16 | Heading with an unclear level | Start a new chunk, show "level unclear", and never join across it |
@@ -398,3 +461,8 @@ Answered by Vijay Kulkarni on 2027-01-01.
 | Q19 | Scope in the searched label | Yes, when the filing states Consolidated or Company. Otherwise "not stated", left out of the searched text |
 | Q20 | Adding filings on the local page | Yes, by PDF upload that starts the same workflow. Built after the command workflow works. No logins, roles, server hosting or chatbot |
 | Q21 | Size limit for one uploaded PDF | 50 MB. The largest supplied filing is 1.6 MB |
+| Q22 | Records made before a setup is approved | A `trial` namespace, with "Not approved yet" on the page |
+| Q23 | Start the command workflow before the parser comparison is finished? | Yes. The comparison still finishes before the E1 upload |
+| Q24 | Upload the experiments while evidence is being marked? | Yes, once the parser and heading rule are settled and the five quick-check questions are marked. No search or scoring until all 25 are marked |
+| Q25 | Question IDs in the report | Only for incomplete answers |
+| Q26 | More blocked paths | `data/intake/`, `data/live/`, `data/experiments/` and `.env` |
