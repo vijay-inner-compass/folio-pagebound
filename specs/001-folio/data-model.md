@@ -10,12 +10,13 @@ All local data stays outside the repository.
 |---|---|
 | file ID | From the file's content, so a new name gives the same ID |
 | file names | Every name it was added under. For an upload, the original name and the cleaned name |
-| company, filing year, filing date | As found. The filing year is never used as the period of a table. A missing filing year or filing date is "not stated". The company is accepted from the line "Exact name of registrant", or if the first pages and the headings agree on one company and name no other as often. Otherwise the filing goes to `needs review` and nothing is uploaded. A year given only as "FY23" is "not stated" |
+| company, filing year, filing date | As found. The filing year is never used as the period of a table. A missing filing year or filing date is "not stated". The company is accepted from the line "Exact name of registrant", or if the first pages and the headings agree on one company and name no other as often. Otherwise it stays "not found", the filing goes to `needs review`, and nothing is uploaded until a person confirms the company. A confirmed name is never written here: see Company confirmation. A year given only as "FY23" is "not stated" |
 | type | From the recognition rules, or "unknown" |
 | status | See below |
 | active settings version | The version analysts search |
 
-**Status**: `new` → `processing` → `succeeded`, `failed` or `needs review`. `failed` → `processing` on retry. A
+**Status**: `new` → `processing` → `succeeded`, `failed` or `needs review`. `failed` → `processing` on retry.
+`needs review` → `processing` on the next run after a person confirmed the company. Without that, it stays `needs review`. A
 skipped run does not change the status. `succeeded` requires sent = confirmed.
 
 ## Passage
@@ -25,6 +26,7 @@ skipped run does not change the status. `succeeded` requires sent = confirmed.
 | original text | Exactly as in the filing. Never edited |
 | added text | Labels, repeated headings and moved footnotes, each marked as added |
 | embedded text | What was sent to the model, so a result can be explained |
+| company, company source | The name, and "Found by Folio" or "Confirmed by a person". The source is stored and shown, but is not in the embedded text |
 | kind | Table or commentary |
 | pages | Every physical page, including heading and footnote pages |
 | section path | Main heading and sub-heading |
@@ -66,6 +68,7 @@ A flag is never removed by the fallback parser.
 | Model call | Model, purpose, time, tokens, success |
 | Upload | File ID, settings version, sent, confirmed |
 | Removal | File ID, time, who asked |
+| Company confirmation | File ID, company as printed on the page, physical page, who confirmed it, time. Accepted only when the name is on that page. The latest one counts, and earlier ones are kept. It stops counting when the filing is removed |
 | Saved embedding | Key from model, embedding options (vector size and input type) and exact text; the vector. The settings version is not part of the key |
 
 Logs hold IDs and counts only.

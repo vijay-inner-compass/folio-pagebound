@@ -18,7 +18,8 @@ Phase 10. Phase 11 is the deletion after the assessment.
 
 - **[P]**: can run at the same time as its neighbours. Different files, and nothing unfinished that it needs.
 - **[US1]** to **[US6]**: the user story in the spec.
-- IDs follow the order of work, except T089. It was added later and comes before T065, so that no other ID changes.
+- IDs follow the order of work, except T089 to T092. They were added later, so that no other ID changes. T090 and T091
+  come after T029. T092 and T089 come before T065.
 - The mark at the end says who does it, how long it takes and, for Vijay, which day.
 
 | Mark | Meaning |
@@ -162,6 +163,10 @@ type. Each shows the correct result and reason.
 - [ ] T027 [US2] Create `src/folio/messages.py`: plain messages for no service, a refused key and a reached limit, each with a next step and never the key. Also write here, once for the command and the page, the wording of the 8 steps, progress, failures, reviews and skipped files, as in "Step messages" in `contracts/operations-workflow.md`. It takes run records and returns the lines to show. Every reason comes from Folio's own fixed wording, never from a library's error text, which can repeat a key or filing text. Test in `tests/test_messages.py` (FR-005, FR-039, FR-041, FR-063). **New · AI 1 min**
 - [ ] T028 [US2] Create `src/folio/workflow.py` with the 8 steps in plan section 1. Record the current step, the times and the flags. For each step, save its number, name, main counts, progress and result in the run records: add this record to `src/folio/records/store.py` and to Records in `data-model.md`. Update progress after each page or batch. Keep library messages from Docling and Pinecone off the screen, and save them in `data/live/logs/library.log` as the contract's "Library messages" says. Test in `tests/test_library_log.py`: a library message that holds a made-up key and made-up filing text does not reach the screen, and the log holds neither. Send a filing with no company to review before anything is embedded. Keep parsed pages and originals of filings in `data/live/`; reuse `artifacts/parsed/` only to read the 10 supplied filings. Save records to `trial` until a setup is approved, then to `live` (FR-034, FR-039, FR-041, FR-049). **Reused (REF `pipeline.py`) · AI 2 min**
 - [ ] T029 [US2] Create `src/folio/cli.py` with `folio run`, `folio status`, `folio flags` and `folio records`, worded as in `contracts/operations-workflow.md`. `folio run` shows each step and its progress while it works, read from the run records and worded by `src/folio/messages.py`. Test in `tests/test_run_messages.py`: a normal run shows all 8 steps in order, and a failed run shows the step where it stopped, the reason and what to do next, and does not show a made-up key that the error contains (FR-001, FR-005, FR-038, FR-039, FR-041). **Reused (REF `cli.py`) · AI 1 min**
+- [ ] T090 [US2] Write `tests/test_confirm.py` with made-up filings (FR-073, SC-018), and see it fail. FR-073 is approved, but the code waits for T023 and the go-ahead for Phase 3. **New · AI 1 min**
+  - Positive: a name on the page is recorded as printed, with the page, person and time; the next run then succeeds with sent equal to confirmed; results, trace and status say "Confirmed by a person"; it still holds under a new file name and with a new settings version; a corrected confirmation counts and the earlier one is kept.
+  - Negative: without a confirmation, nothing is embedded or uploaded, by `folio run` or `folio experiment`; each "Refused" line of "Confirming a company" in `contracts/operations-workflow.md` is refused, records nothing and leaves the status unchanged; part of a longer word is not the name; another file with the same company still needs review; `find_company` gives the same result before and after; a confirmation does not hide another reason for review; a different company found later sends the filing to review again; after a removal the confirmation no longer counts; and the person's name is in no embedded text and no log.
+- [ ] T091 [US2] After T028, T029 and T090, add the `Company confirmation` record of `data-model.md` Records to `src/folio/records/store.py`, create `src/folio/intake/confirm.py` with the page check in plan section 4, and add `folio confirm` to `src/folio/cli.py`, with its messages in `src/folio/messages.py`. Use the confirmed name in `src/folio/workflow.py` only when `find_company` finds none, and store `Passage.company source`, which is not embedded. Do not change the rule in `src/folio/labels/facts.py`. Add the two limits of FR-073 to `Docs/known-weaknesses.md` (FR-073). **New · AI 2 min**
 - [ ] T030 [US2] Copy one supplied filing from `data/filings/` to `data/intake/` and run it for real with `folio run`, and send one test input to confirm the 2,048-token limit. Share the messages, time and token count, not the key. Record them in `research.md`. **Hand · 2 Jan · 5 min**
 
 **Checkpoint**: quickstart check 2 passes with a real filing.
@@ -208,7 +213,7 @@ type. Each shows the correct result and reason.
 and the named page holds the same figure.
 
 - [ ] T041 [P] [US1] Write `tests/test_wrong_page.py`: the named page contains the figure, and a page without it is not accepted. The last two of the ten FR-058 tests (SC-013). **New · AI 1 min**
-- [ ] T042 [P] [US1] Write `tests/test_search.py` for every line of `contracts/search-result.md`: three results, the notice, "not stated", the cut-short message, flags, the incomplete-upload warning, and two filings for the same year (FR-014 to FR-020, FR-025). **New · AI 1 min**
+- [ ] T042 [P] [US1] Write `tests/test_search.py` for every line of `contracts/search-result.md`: three results, the notice, "not stated", "Confirmed by a person" shown only for a confirmed company, the cut-short message, flags, the incomplete-upload warning, and two filings for the same year (FR-014 to FR-020, FR-025). **New · AI 1 min**
 - [ ] T043 [US1] Create `src/folio/search/search.py`: embed the question, fetch the three closest, and look up text, flags and warnings on this computer at that moment. No filters. **Reused (REF `pipeline.py` search) · AI 1 min**
 - [ ] T044 [US1] Create `src/folio/search/history.py`: save and reopen searches in a separate file in `data/live/`, with the fields in `data-model.md` Search. Test in `tests/test_history.py` (FR-021, FR-022, SC-010). **New · AI 1 min**
 - [ ] T045 [US1] Build the Search area in `src/folio/page/search.py`: results, the original page shown beside each one, and earlier searches. Create `Docs/known-weaknesses.md` from the known limits in the spec and show it, and "Not approved yet" until a setup is approved (FR-013, FR-049, FR-050). Follow the plan's "Page design": one card for each result, flags above the passage, everything FR-015 requires visible without a click, labels and trace in a section that opens on click, numbers right-aligned, and signs and brackets as in the filing. Test the card in `tests/test_search_page.py`. **Reused (REF `viewer.py`, `viewer_data.py` page image) · AI 2 min**
@@ -224,10 +229,10 @@ and the named page holds the same figure.
 
 **Independent test**: trace one result chosen at random, then find the page and reason for each flag.
 
-- [ ] T047 [P] [US5] Write `tests/test_trace.py`: a trace shows original text, added labels marked as added, pages, parser and settings version, and nothing can be changed (FR-037, FR-054, SC-009). **Reused (ideas from REF `tests/test_viewer.py`) · AI 1 min**
+- [ ] T047 [P] [US5] Write `tests/test_trace.py`: a trace shows original text, added labels marked as added, pages, parser and settings version, and nothing can be changed. For a confirmed company it also shows the person, time and page (FR-037, FR-054, FR-073, SC-009). **Reused (ideas from REF `tests/test_viewer.py`) · AI 1 min**
 - [ ] T048 [US5] Create `src/folio/search/trace.py`. **Reused (REF `pipeline.py` trace) · AI 1 min**
-- [ ] T049 [US5] Build the Status and flags area in `src/folio/page/status.py`: runs, failures, flags, a flagged item beside its original page with both readings, and the trace (FR-011, FR-038, FR-071). Follow the plan's "Page design", with status by `src/folio/page/status_label.py` and a message when there is nothing to show yet. Test in `tests/test_status_page.py` that every status, warning and flag shows its word. **Reused (REF `viewer.py`) · AI 2 min**
-- [ ] T050 [US5] Add `folio remove` for Engineering to `src/folio/cli.py`: delete a filing's records and record the `Removal` in `data-model.md` Records. It asks who requested it. Needed for the deletion after assessment. Test in `tests/test_remove.py` (FR-040, FR-057). **New · AI 1 min**
+- [ ] T049 [US5] Build the Status and flags area in `src/folio/page/status.py`: runs, failures, flags, a flagged item beside its original page with both readings, the trace, and the details of a confirmed company or the command that confirms one (FR-011, FR-038, FR-071, FR-073). Follow the plan's "Page design", with status by `src/folio/page/status_label.py` and a message when there is nothing to show yet. Test in `tests/test_status_page.py` that every status, warning and flag shows its word. **Reused (REF `viewer.py`) · AI 2 min**
+- [ ] T050 [US5] Add `folio remove` for Engineering to `src/folio/cli.py`: delete a filing's records and record the `Removal` in `data-model.md` Records. It asks who requested it. It ends a `Company confirmation` but keeps its record. Needed for the deletion after assessment. Test in `tests/test_remove.py` (FR-040, FR-057). **New · AI 1 min**
 - [ ] T051 [US5] After T061 is finished, review Phases 5 to 7 by using the page from `folio page`, and trace one result chosen at random. **Hand · 2 Jan · 10 min**
 
 **Checkpoint**: the rehearsal demo works from start to finish.
@@ -264,11 +269,12 @@ builds Phases 3 to 7.
 - [ ] T061 [US4] **Start tonight, after T060.** Check the golden dataset against the filings, and mark the evidence for the 25 answerable questions in `data/evidence/`: exact text, pages, period, the figure's own unit and any stated scope. Record any golden answer in doubt. **Mark the five quick-check questions first**, and record which filings they use (FR-030). 25 at about 3.5 min: about 20 tonight, and the rest on 2 January while the uploads run. All 25 must be marked before any search or scoring (FR-030, FR-056). **Hand · 1 Jan · 70 min, 2 Jan · 20 min**
 - [ ] T062 [P] [US4] Write `tests/test_scoring.py` with made-up questions for every rule in `contracts/scoring-rules.md`, including wrong scope, a figure's own unit, and brackets. **New · AI 1 min**
 - [ ] T063 [US4] Create `src/folio/evaluation/score.py`: hit, completeness, source accuracy, misleading matches, and the child-only score (`data-model.md` Golden question and score). REF scores by other rules, so follow the contract. **Reused (REF `score.py`) · AI 1 min**
-- [ ] T064 [US4] Create `src/folio/evaluation/experiments.py` and add two separate commands to `src/folio/cli.py`. `folio experiment` only uploads, from the setups in `config/experiments.json` and with the lock from T034: a namespace for each experiment, runs that continue, and chunk counts, sizes, time and tokens. `folio experiment --samples` saves the passages for T089 on this computer and sends nothing. It picks them by a fixed rule, not by the questions, shows the added labels separately, and says so if a filing has no footnote or no section over two pages. `folio experiment` refuses to upload until Vijay has approved the samples for the current settings version. `folio score` searches and scores. It refuses to start until all 25 questions are marked and every filing in that experiment is complete. Full output goes to `data/experiments/`. The screen shows only totals and the IDs of incomplete questions. It adds the cause of each after T070 (FR-031). Test every refusal, and that saving samples calls nothing outside, in `tests/test_experiments.py`. **Reused (REF `experiments.py`, `evaluate.py`) · AI 3 min**
+- [ ] T064 [US4] Create `src/folio/evaluation/experiments.py` and add two separate commands to `src/folio/cli.py`. `folio experiment` only uploads, from the setups in `config/experiments.json` and with the lock from T034: a namespace for each experiment, runs that continue, and chunk counts, sizes, time and tokens. `folio experiment --samples` saves the passages for T089 on this computer and sends nothing. It picks them by a fixed rule, not by the questions, shows the added labels separately, and says so if a filing has no footnote or no section over two pages. Both commands use the confirmed companies from T091. `folio experiment --samples` checks every filing first, lists those without a company and records them as needing review, and `folio experiment` does not start while one is missing, so that every experiment holds the same filings. `folio experiment` refuses to upload until Vijay has approved the samples for the current settings version. `folio score` searches and scores. It refuses to start until all 25 questions are marked and every filing in that experiment is complete. Full output goes to `data/experiments/`. The screen shows only totals and the IDs of incomplete questions. It adds the cause of each after T070 (FR-031). Test every refusal, and that saving samples calls nothing outside, in `tests/test_experiments.py`. **Reused (REF `experiments.py`, `evaluate.py`) · AI 3 min**
 
 **Uploading. May run while Vijay marks evidence, once T053 to T056 are finished, the first five questions are marked and the sample passages are approved**
 
-- [ ] T089 [US4] **Before any experiment upload**, save and read the sample passages in `artifacts/samples/`: 5 passages from each of 3 filings for each of the three chunking methods, 45 in all, made by T064. For each filing and method they include a table, a footnote and a section that runs over two pages. Compare them with the PDF pages: nothing lost or mixed, headings, units and signs kept, pages correct. Then approve the upload. If something is wrong, it is fixed and the samples are made again. No search, no Pinecone call and no tokens. Needs T057 to T059. **Hand · 2 Jan · 10 min**
+- [ ] T092 [US4] **Before T089 and any experiment upload**, confirm the company of BCB and Incyte with `folio confirm`, after checking each PDF. `folio experiment --samples` lists them first and sends nothing. Needs T064 and T091. Make the samples again afterwards (FR-073). **Hand · 2 Jan · 5 min**
+- [ ] T089 [US4] **Before any experiment upload**, save and read the sample passages in `artifacts/samples/`: 5 passages from each of 3 filings for each of the three chunking methods, 45 in all, made by T064. For each filing and method they include a table, a footnote and a section that runs over two pages. Compare them with the PDF pages: nothing lost or mixed, headings, units and signs kept, pages correct. Then approve the upload. If something is wrong, it is fixed and the samples are made again. No search, no Pinecone call and no tokens. Needs T057 to T059 and T092. **Hand · 2 Jan · 10 min**
 - [ ] T065 [US4] Upload E1 with `folio experiment` until every filing is complete. Do not search. Share the total tokens and time, then set the new token limit in `config/settings.json`. **Hand · 2 Jan · 5 min, plus computer**
 - [ ] T066 [US4] Upload E2, E3 and E4 with `folio experiment`, one after another. Do not search. Needs T058 and T059. **Hand · 2 Jan · 5 min, plus computer**
 
@@ -294,7 +300,7 @@ builds Phases 3 to 7.
 - [ ] T075 [P] Complete `Docs/parsing-and-chunking-report.md`, keeping Vijay's own notes from T053 and T055: both parsers on the same pages, the two failures with file name and page number only, the fixes, the three chunking methods, and rejected options. **New · AI 1 min**
 - [ ] T076 [P] Write `Docs/ingestion-pipeline.md`: the 8 steps, rerun and retry, and where the code and tests are. **New · AI 1 min**
 - [ ] T077 Write `Docs/retrieval-evaluation-report.md` from the totals and causes that Vijay shares: all four experiments, with and without labels, tokens, time, misleading matches and rejected options (SC-003, SC-004). Include every disclosure in plan section 9. List question IDs only for incomplete answers, so the list does not show which questions have no answer. **New · AI 1 min**
-- [ ] T078 [P] Write `Docs/operating-guide.md` with the decision memo: adding filings, results, retry, messages, replacing a leaked key, records, and the 6 pm cut-off. Finish `Docs/known-weaknesses.md` (FR-001, FR-045, FR-050). **New · AI 1 min**
+- [ ] T078 [P] Write `Docs/operating-guide.md` with the decision memo: adding filings, results, retry, confirming a company, messages, replacing a leaked key, records, and the 6 pm cut-off. Finish `Docs/known-weaknesses.md` (FR-001, FR-045, FR-050). **New · AI 1 min**
 - [ ] T079 [P] Write `Docs/ai-model-list.md`: each model, its purpose, where it runs and what it receives, and each outside service. State that no model writes, explains or judges a figure (FR-043, FR-046, FR-047, SC-012). **New · AI 1 min**
 - [ ] T080 Update `README.md`: install, run, results, and the disclosures in plan section 9, including who finished the heading rule. Update `Docs/decision-journey.md` with what happened in the build. **New · AI 1 min**
 - [ ] T081 Read and correct the reports in `Docs/` and the README. They go out under your name. Check that all five deliverables are there (FR-051). 6 documents at 5 min. **Hand · 3 Jan · 30 min**
@@ -327,11 +333,11 @@ Required, but not before submission.
 | Who | When | Work | Time available | Spare |
 |---|---|---|---|---|
 | Vijay, by hand | 1 January | 2 h 00 min | 2 h 00 min | 0 min |
-| Vijay, by hand | 2 January | 2 h 40 min | 3 h 00 min | 20 min |
+| Vijay, by hand | 2 January | 2 h 45 min | 3 h 00 min | 15 min |
 | Vijay, by hand | 3 January | 2 h 35 min | 3 h 00 min | 25 min |
-| **Vijay, before submission** | | **7 h 15 min** | **8 h 00 min** | **45 min** |
+| **Vijay, before submission** | | **7 h 20 min** | **8 h 00 min** | **40 min** |
 | Vijay, by hand | After the assessment | 5 min | | |
-| AI assistant, required work | In between | at least 1 h 23 min | | |
+| AI assistant, required work | In between | at least 1 h 26 min | | |
 | AI assistant, optional work | Last | at least 3 min | | |
 | Computer | In the background | Not known until T013, T030, T065 and T066 | | |
 
@@ -359,11 +365,12 @@ the first task on 2 January, and it needs T052.
 |---|---|---|
 | 1 | T053, T055 | The uploads wait for the heading rule and the parser choice |
 | 2 | T030, T035 | Short checks that the command workflow is real |
-| 3 | T089 | Read and approve the sample passages |
-| 4 | T065, T066 | Start the uploads |
-| 5 | T061, the rest | Mark evidence while the uploads run |
-| 6 | T046, T051 | Search is allowed once all 25 are marked. Do T046 between uploads |
-| 7 | T067, T068 | As soon as the uploads finish |
+| 3 | T092 | BCB and Incyte cannot be uploaded until their company is confirmed |
+| 4 | T089 | Read and approve the sample passages |
+| 5 | T065, T066 | Start the uploads |
+| 6 | T061, the rest | Mark evidence while the uploads run |
+| 7 | T046, T051 | Search is allowed once all 25 are marked. Do T046 between uploads |
+| 8 | T067, T068 | As soon as the uploads finish |
 
 **If time runs out**
 
@@ -393,12 +400,13 @@ flowchart LR
 - **US2 on the page** needs US3. Its page frame (T036) is also used by US1 and US5.
 - **US1** needs stored filings and T036.
 - **US5** needs US1, because a trace starts from a result.
-- **US4 uploads** (T065, T066) need T030, T053 to T059, the first five questions marked and the samples approved (T089). A later parser or heading
+- **US4 uploads** (T065, T066) need T030, T053 to T059, the first five questions marked, the companies
+  confirmed (T092) and the samples approved (T089). A later parser or heading
   change would mean uploading again. The uploads and `folio run` share one lock.
 - **US4 search and scoring** (T067) need the uploads and all 25 questions marked (T061). T060 comes before T061.
 - **US6** is optional. It needs US1, US5 and the AI model list (T079).
 
-The order matches the plan's order of work, including Q22 to Q26.
+The order matches the plan's order of work, including Q22 to Q27.
 
 ## Parallel Examples
 

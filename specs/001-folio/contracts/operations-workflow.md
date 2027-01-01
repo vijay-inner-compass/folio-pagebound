@@ -7,6 +7,7 @@ Command names are proposals. Operations never edits code.
 | Add and process filings | On the local page: upload PDFs and press Process | Progress, then the same summary |
 | Add and process filings | Put PDFs in the intake folder, then `folio run` | A summary of every file |
 | Retry failed files | `folio run` again | Failed files are retried, finished files are skipped |
+| Confirm a company that Folio did not find | `folio confirm FILE --company NAME --page N --by PERSON` | The name, page and person are recorded. `folio run` then continues the filing |
 | See status | `folio status` | Each file with its status and reason |
 | See flags | `folio flags` | File, page, table and reason |
 | See records | `folio records` | Runs, model calls and uploads in plain language |
@@ -20,7 +21,7 @@ Each file shows one result:
 | Succeeded | Passages sent and confirmed, flags, time taken |
 | Skipped | The reason: "Already processed with these settings" |
 | Failed | The step where it stopped, the reason and what to do next |
-| Needs review | The step where it stopped and the reason |
+| Needs review | The step where it stopped and the reason. If no company was found, also the command that confirms it |
 
 ## Step messages
 
@@ -51,6 +52,10 @@ Failed at step 7 of 8, Upload. 150 of 310 passages confirmed.
 Reason: Pinecone could not be reached.
 Next: run again later.
 
+extract-2022.pdf
+Needs review at step 5 of 8, Chunk and label. Reason: No company was found.
+Next: check the filing, then use folio confirm.
+
 widgets-copy.pdf
 Skipped at step 1 of 8, Identify. Reason: Already processed with these settings.
 ```
@@ -61,6 +66,34 @@ Skipped at step 1 of 8, Identify. Reason: Already processed with these settings.
 - **Allowed in a message**: file names, step names, counts, times, results and reasons.
 - **Never in a message**: a key, filing text, a question or a golden answer. Reasons come from Folio's own fixed
   wording. A library's error text is never shown, because it can repeat a key or filing text.
+
+## Confirming a company
+
+Only for a filing that needs review because no company was found (FR-073). The person checks the filing first.
+
+```text
+folio confirm extract-2022.pdf --company "Made-up Widgets, Inc." --page 12 --by "A. Person"
+Recorded: Made-up Widgets, Inc., page 12. Confirmed by A. Person.
+Next: folio run
+```
+
+| Case | What the command says |
+|---|---|
+| The name is on the page | Recorded, as above. Nothing is uploaded yet |
+| The name is not on the page | Refused: "This name is not printed on page 12" |
+| The page has no text | Refused: "Page 12 has no text, so the name cannot be checked" |
+| There is no such page | Refused, with the number of pages |
+| The name, page or person is missing | Refused, and says what is missing |
+| Folio found a company itself | Refused: "Folio found the company in this filing". The found name does not change |
+| The filing needs review for another reason | Refused, with that reason |
+| Folio has not checked the filing yet | Refused: "Run folio run first" |
+| The same confirmation is given again | "Already recorded". Nothing is added |
+| A different name is confirmed before the next run | Recorded. The latest counts, and the earlier one is kept |
+| The filing was already uploaded with a confirmed name | Refused: "Ask Engineering to remove the filing first" |
+
+The command never suggests a name and sends nothing to Pinecone. In `folio status`, `folio records` and on the page, the
+name is shown as "Confirmed by a person", with the person, time and page. A later run that finds a different company sends the
+filing to review again: "Folio found a different company from the one confirmed".
 
 ## Library messages
 
