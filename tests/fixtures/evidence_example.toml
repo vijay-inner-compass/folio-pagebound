@@ -1,0 +1,18 @@
+# A made-up example of the evidence form. Nothing here comes from a real filing or a real question.
+
+[[questions]]
+id = "EXAMPLE-1"
+quick_check = true
+golden_answer_in_doubt = ""
+
+  [[questions.evidence]]
+  file = "made-up.pdf"
+  pages = [2]
+  text = '''
+Net loss (1,234) (56)
+'''
+  values = ["(1,234)"]
+  period = "2022"
+  unit = "in thousands"
+  scope = "Consolidated"
+  context = ["Made-up results"]

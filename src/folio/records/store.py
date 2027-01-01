@@ -1,0 +1,216 @@
+"""Keep a record of every important action, in one SQLite file.
+
+Covers FR-026, FR-034 to FR-036, FR-039, FR-040 and FR-057, and data-model.md: Filing, Flag and Records.
+Adapted from the reference project: the run history and the saved embeddings. Changed: state is kept for each
+namespace, status changes are checked, and there are separate records for model calls, flags, uploads,
+refused uploads and removals.
+"""
+import array
+import hashlib
+import json
+import os
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+# The only reasons a flag may have. A fixed list keeps every flag clear enough to act on.
+TWO_AMOUNTS = "two or more amounts in one cell"
+MIXED_HEADING = "heading mixes years or amounts"
+MISSING_NUMBER = "number missing from the extracted text"
+NO_HEADING = "column headings or period missing"
+UNIT_CONFLICT = "two units claim the same figure"
+UNCLEAR_LINK = "unclear link between pages"
+NO_TEXT = "page without text"
+REASONS = (TWO_AMOUNTS, MIXED_HEADING, MISSING_NUMBER, NO_HEADING, UNIT_CONFLICT, UNCLEAR_LINK, NO_TEXT)
+
+# Which status may follow which. A failed file can only succeed by being processed again.
+# A finished file may be processed again, because its settings version or namespace data can need repair.
+ALLOWED = {"new": {"processing", "needs review"}, "processing": {"succeeded", "failed", "needs review"},
+           "failed": {"processing"}, "succeeded": {"processing"}, "needs review": {"processing"}}
+
+# Long enough for a useful reason, too short for a page of a filing (FR-039).
+LONGEST_NOTE = 300
+
+TABLES = """
+CREATE TABLE IF NOT EXISTS filing (file_id TEXT PRIMARY KEY, company TEXT, filing_year TEXT, filing_date TEXT, type TEXT);
+CREATE TABLE IF NOT EXISTS file_name (file_id TEXT, name TEXT, original_name TEXT, time TEXT, UNIQUE (file_id, name));
+CREATE TABLE IF NOT EXISTS state (file_id TEXT, settings_version TEXT, namespace TEXT, status TEXT, attempt INTEGER,
+    PRIMARY KEY (file_id, settings_version, namespace));
+CREATE TABLE IF NOT EXISTS active (file_id TEXT, namespace TEXT, settings_version TEXT, PRIMARY KEY (file_id, namespace));
+CREATE TABLE IF NOT EXISTS filing_run (id INTEGER PRIMARY KEY, file_id TEXT, settings_version TEXT, namespace TEXT,
+    time TEXT, seconds REAL, result TEXT, reason TEXT);
+CREATE TABLE IF NOT EXISTS refused_upload (id INTEGER PRIMARY KEY, original_name TEXT, time TEXT, reason TEXT);
+CREATE TABLE IF NOT EXISTS model_call (id INTEGER PRIMARY KEY, model TEXT, purpose TEXT, time TEXT, tokens TEXT,
+    success INTEGER, seconds REAL);
+CREATE TABLE IF NOT EXISTS upload (id INTEGER PRIMARY KEY, file_id TEXT, settings_version TEXT, namespace TEXT,
+    attempt INTEGER, sent INTEGER, confirmed INTEGER, time TEXT);
+CREATE TABLE IF NOT EXISTS removal (id INTEGER PRIMARY KEY, file_id TEXT, time TEXT, asked_by TEXT);
+CREATE TABLE IF NOT EXISTS flag (id INTEGER PRIMARY KEY, file_id TEXT, settings_version TEXT, page INTEGER,
+    table_id TEXT, reason TEXT, time TEXT, UNIQUE (file_id, settings_version, page, table_id, reason));
+CREATE TABLE IF NOT EXISTS saved_embedding (key TEXT PRIMARY KEY, vector BLOB);
+"""
+READABLE = ("filing", "file_name", "state", "filing_run", "refused_upload", "model_call", "upload", "removal", "flag")
+
+
+def now() -> str:
+    """Return the local time as text, to the second."""
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def safe(text: str | None) -> str | None:
+    """Return text that is safe to keep: without the key, and cut to a short note. None stays None.
+
+    Error messages from a service can repeat what was sent to it, including the key or filing text.
+    """
+    if text is None:
+        return None
+    key = os.environ.get("PINECONE_API_KEY", "").strip()
+    if key:
+        text = text.replace(key, "[key removed]")
+    return text if len(text) <= LONGEST_NOTE else text[:LONGEST_NOTE - 3] + "..."
+
+
+class Records:
+    """All records, in one file on this computer. Nothing here is deleted without approval (FR-040)."""
+
+    def __init__(self, path: Path):
+        """Open the record file at this path, and create it with its tables the first time."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # The page reads while a run writes, so wait a little for the other instead of failing at once.
+        self.db = sqlite3.connect(path, timeout=30)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(TABLES)
+
+    def _write(self, statement: str, *values) -> int:
+        """Run one statement that changes something, save it at once, and return the new row's number."""
+        with self.db:
+            return self.db.execute(statement, values).lastrowid
+
+    def all(self, name: str) -> list[dict]:
+        """Return every record of one kind, oldest first. An unknown kind raises ValueError."""
+        if name not in READABLE:
+            raise ValueError(f"There is no record called {name}")
+        return [dict(row) for row in self.db.execute(f"SELECT * FROM {name} ORDER BY rowid")]
+
+    # --- Filings ---------------------------------------------------------
+
+    def add_name(self, file_id: str, name: str, original: str | None = None) -> None:
+        """Remember a name this file was added under, and the original name if it was cleaned."""
+        self._write("INSERT OR IGNORE INTO file_name VALUES (?, ?, ?, ?)", file_id, name, original or name, now())
+
+    def names(self, file_id: str) -> list[tuple[str, str]]:
+        """Return (name, original name) for a file, in the order they were added. Empty if unknown."""
+        return [tuple(row) for row in self.db.execute(
+            "SELECT name, original_name FROM file_name WHERE file_id = ? ORDER BY rowid", (file_id,))]
+
+    def set_facts(self, file_id: str, company: str | None, filing_year: str | None, filing_date: str | None,
+                  filing_type: str | None) -> None:
+        """Save what was found about a filing. A fact that was not found is given as None, and never guessed."""
+        self._write("INSERT OR REPLACE INTO filing VALUES (?, ?, ?, ?, ?)",
+                    file_id, company, filing_year, filing_date, filing_type)
+
+    def status(self, file_id: str, settings_version: str, namespace: str) -> str:
+        """Return the status of a file for one settings version and namespace. "new" if never seen."""
+        row = self._state(file_id, settings_version, namespace)
+        return row["status"] if row else "new"
+
+    def _state(self, file_id, settings_version, namespace):
+        """Return the saved state row, or None."""
+        return self.db.execute("SELECT * FROM state WHERE file_id = ? AND settings_version = ? AND namespace = ?",
+                               (file_id, settings_version, namespace)).fetchone()
+
+    def set_status(self, file_id: str, settings_version: str, namespace: str, status: str) -> None:
+        """Change a status. Raises ValueError if the change is not allowed.
+
+        "succeeded" also needs an upload in this attempt where sent equals confirmed (FR-026). An upload from
+        an earlier attempt does not count, because its records may have been lost or replaced since.
+        """
+        place = (file_id, settings_version, namespace)
+        row = self._state(*place)
+        before, attempt = (row["status"], row["attempt"]) if row else ("new", 0)
+        if status not in ALLOWED.get(before, ()):
+            raise ValueError(f"A file that is {before} cannot become {status}")
+        if status == "processing":
+            attempt += 1
+        if status == "succeeded":
+            last = self.db.execute("SELECT sent, confirmed FROM upload WHERE file_id = ? AND settings_version = ? "
+                                   "AND namespace = ? AND attempt = ? ORDER BY id DESC", (*place, attempt)).fetchone()
+            if not last or not last["sent"] or last["sent"] != last["confirmed"]:
+                raise ValueError("A file cannot succeed until every passage record is confirmed")
+        self._write("INSERT OR REPLACE INTO state VALUES (?, ?, ?, ?, ?)", *place, status, attempt)
+
+    def active_version(self, file_id: str, namespace: str) -> str | None:
+        """Return the settings version that analysts search for this file, or None if there is none yet."""
+        row = self.db.execute("SELECT settings_version FROM active WHERE file_id = ? AND namespace = ?",
+                              (file_id, namespace)).fetchone()
+        return row[0] if row else None
+
+    def set_active_version(self, file_id: str, namespace: str, settings_version: str) -> None:
+        """Set the settings version that analysts search. It replaces the earlier one."""
+        self._write("INSERT OR REPLACE INTO active VALUES (?, ?, ?)", file_id, namespace, settings_version)
+
+    # --- Actions ---------------------------------------------------------
+
+    def start_run(self, file_id: str, settings_version: str, namespace: str) -> int:
+        """Record that work on a file began, and return the run's number for finish_run."""
+        return self._write("INSERT INTO filing_run (file_id, settings_version, namespace, time, result) "
+                           "VALUES (?, ?, ?, ?, 'processing')", file_id, settings_version, namespace, now())
+
+    def finish_run(self, run: int, result: str, reason: str | None = None, seconds: float | None = None) -> None:
+        """Record how a run ended, with the reason for a failure or review."""
+        self._write("UPDATE filing_run SET result = ?, reason = ?, seconds = ? WHERE id = ?",
+                    result, safe(reason), seconds, run)
+
+    def add_refused_upload(self, original_name: str, reason: str) -> None:
+        """Record an upload that was refused. The file itself is not kept."""
+        self._write("INSERT INTO refused_upload (original_name, time, reason) VALUES (?, ?, ?)",
+                    safe(original_name), now(), safe(reason))
+
+    def add_model_call(self, model: str, purpose: str, tokens: int | None, success: bool,
+                       seconds: float | None = None) -> None:
+        """Record one use of an AI model. Give tokens as None for a model that does not count them."""
+        self._write("INSERT INTO model_call (model, purpose, time, tokens, success, seconds) VALUES (?, ?, ?, ?, ?, ?)",
+                    model, purpose, now(), "not applicable" if tokens is None else str(tokens), int(success), seconds)
+
+    def add_upload(self, file_id: str, settings_version: str, namespace: str, sent: int, confirmed: int) -> None:
+        """Record how many passage records were sent and confirmed in the current attempt."""
+        row = self._state(file_id, settings_version, namespace)
+        self._write("INSERT INTO upload (file_id, settings_version, namespace, attempt, sent, confirmed, time) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)", file_id, settings_version, namespace,
+                    row["attempt"] if row else 0, sent, confirmed, now())
+
+    def add_removal(self, file_id: str, asked_by: str) -> None:
+        """Record that a filing was removed, and who asked for it."""
+        self._write("INSERT INTO removal (file_id, time, asked_by) VALUES (?, ?, ?)", file_id, now(), safe(asked_by))
+
+    def add_flag(self, file_id: str, settings_version: str, page: int, reason: str, table_id: str = "") -> None:
+        """Record a flag with its page and reason. Raises ValueError for a reason that is not in the fixed list.
+
+        The same flag is kept once, however often the filing is run.
+        """
+        if reason not in REASONS:
+            raise ValueError(f"Not a known reason for a flag: {reason}")
+        self._write("INSERT OR IGNORE INTO flag (file_id, settings_version, page, table_id, reason, time) "
+                    "VALUES (?, ?, ?, ?, ?, ?)", file_id, settings_version, page, table_id, reason, now())
+
+    # --- Saved embeddings --------------------------------------------------
+
+    @staticmethod
+    def _key(model: str, options: dict, text: str) -> str:
+        """Return the key of a saved embedding: model, embedding options and exact text.
+
+        The settings version is left out on purpose, so that two setups with the same passage pay for it once.
+        """
+        return hashlib.sha256(json.dumps([model, options, text], sort_keys=True).encode()).hexdigest()
+
+    def embedding(self, model: str, options: dict, text: str) -> list[float] | None:
+        """Return the saved numbers for a text, or None if it was never embedded this way."""
+        row = self.db.execute("SELECT vector FROM saved_embedding WHERE key = ?",
+                              (self._key(model, options, text),)).fetchone()
+        return list(array.array("f", row[0])) if row else None
+
+    def save_embeddings(self, model: str, options: dict, found: dict[str, list[float]]) -> None:
+        """Save the numbers for each text at once, so that a stopped run does not pay for them again."""
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO saved_embedding VALUES (?, ?)", [
+                (self._key(model, options, text), array.array("f", vector).tobytes()) for text, vector in found.items()])

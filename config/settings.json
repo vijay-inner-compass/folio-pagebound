@@ -1,0 +1,31 @@
+{
+  "embedding": {
+    "model": "llama-text-embed-v2",
+    "dimension": 1024,
+    "max_input_tokens": 2048
+  },
+  "index": {
+    "name": "folio-pagebound",
+    "metric": "cosine",
+    "cloud": "aws",
+    "region": "us-east-1"
+  },
+  "search": {
+    "results": 3
+  },
+  "limits": {
+    "tokens_per_run": 500000,
+    "upload_megabytes": 50
+  },
+  "approval": null,
+  "default": {
+    "parser": "docling",
+    "fallback_parser": "pdfplumber",
+    "chunking": {"method": "even", "size": 512, "overlap": 64},
+    "labels": {"embedded": true}
+  },
+  "filing_types": {
+    "annual report": {"recognition": null, "different_settings": {}},
+    "quarterly report": {"recognition": null, "different_settings": {}}
+  }
+}

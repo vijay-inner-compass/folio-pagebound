@@ -1,0 +1,18 @@
+{
+  "E1": {
+    "chunking": {"method": "even", "size": 512, "overlap": 64},
+    "labels": {"embedded": false}
+  },
+  "E2": {
+    "chunking": {"method": "even", "size": 512, "overlap": 64},
+    "labels": {"embedded": true}
+  },
+  "E3": {
+    "chunking": {"method": "structure", "size": 512, "very_small": 50},
+    "labels": {"embedded": true}
+  },
+  "E4": {
+    "chunking": {"method": "parent_child", "size": 512},
+    "labels": {"embedded": true}
+  }
+}
