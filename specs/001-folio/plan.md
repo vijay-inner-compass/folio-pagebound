@@ -70,7 +70,7 @@ No rule is broken, so there is nothing to justify under Complexity Tracking.
 |---|---|
 | The 10 supplied filings, and parsed pages, tables and passages made from them | Yes, during development only |
 | Golden dataset, question files and marked evidence | No |
-| Experiment output that contains a question, golden answer or marked evidence | No. They may see totals, and IDs that reveal no question text |
+| Experiment output that contains a question, golden answer or marked evidence | No. They may see only what Vijay shares: totals, scores by question ID and causes of a miss |
 | Filings added later, including the unseen one for the demo | No |
 | Keys, and search history with typed questions | No |
 
@@ -80,6 +80,22 @@ incomplete answer. Scoring code is built and tested with made-up questions.
 **Before this approval**, AI assistants had already read filing pages, and an assistant had read the golden dataset
 while building the reference project. Version 1.2.0 does not cover that earlier use. It is disclosed in the README
 and listed in section 10.
+
+**Breach after the approval.** After v1.2.0 was approved, an AI assistant searched the golden dataset by script and
+opened part of the reference project's marked evidence. This broke rule IX, and was stopped. The "Pass" above is for
+the design from here on. It does not cover this breach, which is listed in section 10.
+
+**Blocking.** The golden dataset is kept in `data/golden/`, question files in `data/questions/` and marked evidence in
+`data/evidence/`. Git ignores all three. `.claude/settings.json` denies Claude Code's file tools access to them, and to
+two folders of the reference project: `Questions`, and `Reference/experiments/01_explore`, which holds its marked
+evidence. It does not stop:
+
+- a script that opens the files itself
+- other AI tools
+- Claude Code sessions opened in another project
+
+So AI assistants MUST NOT run a script that opens these folders. Vijay runs the experiments and the scoring program
+himself, and shares only totals, scores by question ID and causes of a miss.
 
 ## Design
 
@@ -197,7 +213,7 @@ default, so the plan sets it to return an error instead.
   sub-section, nothing extra is fetched, but it is counted.
 - Parent-child has an official score on the sub-section shown, and a second score on the child alone.
 - A quick check on five questions comes first. Then all 30 are run in every experiment: 25 scored by program, 5
-  reviewed by hand.
+  reviewed by hand. Vijay runs these himself, because the programs open the question files and marked evidence.
 - Reported: evidence completeness, Hit Rate@3, source-page accuracy, misleading matches, processing time, tokens,
   the cause of every incomplete answer, and rejected options.
 - Reports and tests in the repository MUST NOT show golden answers, or figures listed by question ID. A report may
@@ -233,13 +249,17 @@ logs never include the key. An unfinished filing shows as failed and can be retr
 - Tested code from Vijay's reference project is reused where it fits. Each reused part must meet this spec and have
   its own tests here. Results and settings from that project are not reused as evidence.
 - Nothing that was tuned on the 30 questions is reused, such as search or scoring settings. The evaluation report
-  MUST say this, and say that an AI assistant read the golden dataset during the reference project.
+  MUST say this, and say that:
+  - an AI assistant read the golden dataset during the reference project
+  - after v1.2.0 was approved, an AI assistant searched the golden dataset by script and opened part of the reference
+    project's marked evidence, which broke rule IX and was stopped
 - Vijay writes the heading rule himself.
 - The README MUST state:
   - which parts were reused from the reference project
   - that AI coding assistants were used in development
   - that AI assistants read filing pages before the approval in constitution v1.2.0
   - that an assistant also read the golden dataset while building the reference project
+  - the rule IX breach after v1.2.0 was approved
 
 ### 10. Limits to confirm with the client
 
@@ -252,6 +272,8 @@ pilot.
 | AI coding assistants were used in development and may read filing pages | Allowed for the 10 supplied public filings by rule IX (v1.2.0). Client confirmation needed before any real client use |
 | AI assistants read filing pages before the approval in v1.2.0 | Disclosed in the README. To be told to the client |
 | An AI assistant read the golden dataset while building the reference project | Disclosed in the README and in the evaluation report. Nothing tuned on the 30 questions is reused. Some influence may remain, so scores may look better than on new questions |
+| After v1.2.0 was approved, an AI assistant searched the golden dataset by script and opened part of the reference project's marked evidence | This broke rule IX, and was stopped. Disclosed in the README and in the evaluation report. To be told to the client. Access is now denied in `.claude/settings.json`, within the limits given under the Constitution Check |
+| The blocking setting does not stop scripts, other AI tools, or Claude Code sessions opened in another project | Accepted by Vijay on 2027-01-01, with no extra check. AI assistants must not run a script that opens the blocked folders. Vijay runs the experiments and the scoring program himself |
 | The filings are public but include names of directors and officers | Stored in Pinecone in the US for this pilot only, and deleted after assessment. Vijay approves the deletion (FR-040) and it is recorded (FR-057). A real client needs a privacy review first |
 | English filings only | Other languages need approval (rule VIII) |
 
@@ -303,8 +325,8 @@ Each step ends with something Vijay can check. Tasks come later, from `/speckit-
 4. On 2 January 2027, Vijay checks the golden dataset against the filings by hand, and marks the
    exact evidence text, pages, periods and units. It is kept in `data/evidence/`, which Git ignores.
    Any golden answer in doubt is recorded. This must finish before E1.
-5. Run E1, in several runs if needed, and report its total tokens and time.
-6. Run E2, E3 and E4. Score, compare and choose a default.
+5. Vijay runs E1, in several runs if needed, and reports its total tokens and time.
+6. Vijay runs and scores E2, E3 and E4. Compare the results and choose a default.
 7. Approval, live setup, search page, operating guide, reports and demo.
 
 ## Decisions on the plan questions

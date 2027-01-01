@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(/data/evidence/**)",
+      "Read(/data/golden/**)",
+      "Read(/data/questions/**)",
+      "Read(//c/GitHub/Project-folio/Questions/**)",
+      "Read(//c/GitHub/Project-folio/Reference/experiments/01_explore/**)",
+      "Edit(/data/evidence/**)",
+      "Edit(/data/golden/**)",
+      "Edit(/data/questions/**)",
+      "Edit(//c/GitHub/Project-folio/Questions/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/experiments/01_explore/**)"
+    ]
+  }
+}
