@@ -7,13 +7,13 @@ This list is not finished. It is completed with the operating guide (T078).
 ## Filings unlike the 10 supplied ones
 
 The label rules were written for 10 filings. Other filings may use words that the rules do not know. Folio then shows
-"not stated", flags the table or sends the filing to review. It does not guess. The cases below are tested in
+"not stated", flags the table or sends the filing to review. The cases below are tested in
 `tests/test_unfamiliar_filings.py`.
 
 | The filing has | What Folio does | What this costs |
 |---|---|---|
-| No line "Exact name of registrant" | The filing needs review, even if its name is clear to a reader | UK and Indian reports, and extracts without a cover page, always need a person |
-| Headings that name another company as often as its own, or more often | The filing needs review | A filing with many customer names in its headings needs a person |
+| No line "Exact name of registrant" | The company is accepted only if the first three pages and the headings agree on one, and name no other as often. Otherwise the filing needs review | Extracts without a cover page may need a person |
+| A company name without an ending such as Inc, Corp, Ltd or Plc, and no registrant line | The name is not recognised, so the filing should need review | **Still a risk:** if the first pages and the headings both name the same customer most often, and that name has such an ending, the customer is taken as the company |
 | Short years, such as "FY23" | The table is flagged and its period is "not stated", even for a column with a full year. The filing year is "not stated" if a short year is on the first three pages | Periods that a reader can see are missing from the label |
 | Amounts in crore or lakh | Shown as printed, and never converted. Beside thousands, millions or billions for the same figures, the table is flagged | A search for "million" may not find them |
 | "Group" instead of "Consolidated" | The scope is "not stated", and never Company | The group's figures are not labelled as Consolidated |

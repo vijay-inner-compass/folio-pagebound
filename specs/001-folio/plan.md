@@ -181,8 +181,8 @@ default, so the plan sets it to return an error instead.
 - Fixed rules write the labels: company, period, section path, table title, units, and scope when stated. No AI
   model is used.
 - Labels are embedded with the text, and also stored separately and marked as added.
-- **Company**: taken only from the line "Exact name of registrant". If that line is missing, or if the headings name
-  another company as often or more often, the filing needs review.
+- **Company**: taken from the line "Exact name of registrant". Without that line, it is accepted only if the first three
+  pages and the headings agree on one company, and no other company is named as often. Otherwise the filing needs review.
 - **Periods**: two separate facts are kept, the filing's year and the periods of each table.
   - A table's label uses the periods in its own headings or title. A table is never labelled with only the filing's year.
   - Text keeps the filing's year, worded as "Filing year", so that it is not read as the period of every figure in it.

@@ -308,7 +308,7 @@ AI assistants helped to write the rules, the plan and the code. One helped with 
 |---|---|---|---|---|
 | 7 | We expected most unfamiliar filings to end safely. Several gave a wrong fact with no warning | Vijay asked what happens with other values. Tests then proved it | "In crore" read as millions, which is ten times too small | New rules for company, year, unit, scope and currency, with tests |
 | 8 | A loss written as (₹1,234) was read as a profit | The same tests | A loss reported as a profit | Brackets and minus signs are kept with any currency sign |
-| 9 | The new company rule was worded too strictly | A check on the real filings | Good filings sent to review for no reason | The rule is being corrected |
+| 9 | The new company rule was worded too strictly | A check on the real filings | Good filings sent to review for no reason | The rule was corrected. It accepts 8 of the 10 filings. The other 2, BCB and Incyte, need a person to confirm the company |
 
 ### These really happened
 

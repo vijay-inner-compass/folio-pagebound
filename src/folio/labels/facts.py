@@ -36,32 +36,50 @@ def filing_facts(blocks: list[dict]) -> dict:
 def find_company(blocks: list[dict]) -> tuple[str | None, str]:
     """Return the company's name as the filing spells it, and why. None means that the filing needs review.
 
-    The name must stand just above "Exact name of registrant", as on a US cover page. If that line is missing, or if
-    the headings do not mainly name the same company, a person must decide. A name that is only used often may be a
-    customer or a bank.
+    There are two ways to be sure. The name stands just above "Exact name of registrant", as on a US cover page. Or
+    the first three pages and the headings both name the same company more often than any other. A name that is only
+    used often may be a customer or a bank, so anything else goes to a person.
     """
-    name = None
     for place, block in enumerate(blocks):
         cue = re.search(r"\(?exact name of (?:the )?registrant", block["text"], re.I)
         if cue:
             above = block["text"][:cue.start()].strip() or (blocks[place - 1]["text"].strip() if place else "")
             name = above.split("\n")[-1].strip()
-            break
-    else:
-        return None, "no registrant line"
-    if not name or len(name) > 100:
-        return None, "no name above the registrant line"
-    same, others = 0, Counter()
-    for block in blocks:
-        if block["type"] in ("heading", "page_header"):
-            for found in COMPANY.findall(block["text"]):
-                if _core(name) in _core(found):
-                    same += 1
-                else:
-                    others[_core(found)] += 1
-    if others and others.most_common(1)[0][1] >= same:
-        return None, "the registrant line and the headings disagree"
-    return name, "registrant line, and the headings agree" if same else "registrant line, and no heading names a company"
+            if name and len(name) <= 100:
+                return name, "registrant line"
+    early = [b for b in blocks if b["page"] <= 3 and b["type"] != "table"]
+    headings = [b for b in blocks if b["type"] in ("heading", "page_header")]
+    name, heading = _leader(companies_in(early)), _leader(companies_in(headings))
+    if not name or not heading:
+        return None, f"no company is named most often {'in the headings' if name else 'on the first pages'}"
+    if _core(name) != _core(heading):
+        return None, "the first pages and the headings name different companies"
+    if len({id(b) for b in early + headings if any(_same(n, name) for n in COMPANY.findall(b["text"]))}) < 2:
+        return None, "only one heading names the company"  # it cannot agree with itself
+    return name, "first pages and headings agree"
+
+
+def companies_in(blocks: list[dict]) -> dict[str, int]:
+    """Return each company named in the blocks and how often, the most used first. Other spellings count as the same.
+
+    "To the Shareholders of Halden Foods Ltd" counts for "Halden Foods Ltd" if that name also stands alone.
+    """
+    counts = Counter()
+    for name in sorted((n.strip() for b in blocks for n in COMPANY.findall(b["text"])), key=len):
+        counts[next((known for known in counts if _same(name, known)), name)] += 1
+    return dict(counts.most_common())
+
+
+def _same(text: str, name: str) -> bool:
+    """Return True if the text is the name in any spelling, or ends with it after a joining word such as "of"."""
+    endings = [text[word.end():] for word in re.finditer(r"\b(?:of|and|the|by|for|to|with|between)\s+", text, re.I)]
+    return _core(name) in map(_core, [text, *endings])
+
+
+def _leader(names: dict[str, int]) -> str | None:
+    """Return the company named most often. None if there is none, or if another is named as often."""
+    ranked = [*names.items()]
+    return ranked[0][0] if ranked and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]) else None
 
 
 def _core(name: str) -> str:

@@ -64,25 +64,32 @@ def test_another_company_named_more_often_is_not_the_company():
 REGISTRANT = [text("Halden Foods Ltd", "heading"), text("(Exact name of registrant)")]
 
 
-def test_a_filing_without_a_registrant_line_goes_to_review():
-    """Catches a name taken from headings alone, however often they repeat it."""
-    found, why = facts.find_company([text("Halden Foods Ltd", "heading", page) for page in (1, 2, 3)])
-    assert found is None and "registrant line" in why
+def test_the_registrant_line_is_enough():
+    """Catches a clear US filing sent to review because its headings often name a customer."""
+    found, why = facts.find_company(REGISTRANT + [text("Norbury Retail Ltd", "heading", page) for page in (5, 6)])
+    assert found == "Halden Foods Ltd" and why == "registrant line"
 
 
-def test_headings_that_name_another_company_send_the_filing_to_review():
-    """Catches a disagreement that is settled by a rule and not by a person."""
-    found, why = facts.find_company(REGISTRANT + [text("Norbury Retail Ltd", "heading", 5),
-                                                  text("Norbury Retail Ltd", "heading", 6)])
-    assert found is None and "disagree" in why
+def test_first_pages_and_headings_that_agree_are_enough():
+    """Catches a UK report, or an extract, sent to review although it clearly names one company."""
+    found, why = facts.find_company([
+        text("Halden Foods Ltd"), text("Norbury Bank Ltd provides our loans."), text("Halden Foods Ltd", page=2),
+        text("HALDEN FOODS, LTD.", "page_header", 4), text("To the Shareholders of Halden Foods Ltd", "heading", 5),
+        text("Norbury Retail Ltd", "heading", 6)])
+    assert found == "Halden Foods Ltd" and "agree" in why
 
 
-def test_the_registrant_is_accepted_when_the_headings_agree():
-    """Catches a rule so strict that a clear filing, or one that also names a customer, goes to review."""
-    assert company(*REGISTRANT) == "Halden Foods Ltd"
-    assert company(*REGISTRANT, text("HALDEN FOODS, LTD. AND SUBSIDIARIES", "heading", 4),
-                   text("To the Shareholders of Halden Foods Ltd", "heading", 5),
-                   text("Norbury Retail Ltd", "heading", 6)) == "Halden Foods Ltd"
+@pytest.mark.parametrize("blocks", [
+    [text("Halden Foods Ltd", "heading", 4), text("Halden Foods Ltd", "heading", 5)],
+    [text("Halden Foods Ltd"), text("Halden Foods Ltd", page=2)],
+    [text("Halden Foods Ltd"), text("Norbury Retail Ltd"), text("Halden Foods Ltd", "heading", 5)],
+    [text("Halden Foods Ltd"), text("Halden Foods Ltd", "heading", 5), text("Norbury Retail Ltd", "heading", 6)],
+    [text("Halden Foods", "heading"), text("Norbury Retail Ltd", "heading", 2)],
+], ids=["not on the first pages", "not in the headings", "another as often on the first pages",
+        "another as often in the headings", "one heading cannot agree with itself"])
+def test_without_a_registrant_line_any_doubt_goes_to_review(blocks):
+    """Catches a name accepted on weak evidence."""
+    assert facts.find_company(blocks)[0] is None
 
 
 # --- "FY23" ------------------------------------------------------------------------

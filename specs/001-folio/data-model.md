@@ -10,7 +10,7 @@ All local data stays outside the repository.
 |---|---|
 | file ID | From the file's content, so a new name gives the same ID |
 | file names | Every name it was added under. For an upload, the original name and the cleaned name |
-| company, filing year, filing date | As found. The filing year is never used as the period of a table. A missing filing year or filing date is "not stated". The company is accepted only from the line "Exact name of registrant", and only if the headings do not mainly name another company. Otherwise the filing goes to `needs review` and nothing is uploaded. A year given only as "FY23" is "not stated" |
+| company, filing year, filing date | As found. The filing year is never used as the period of a table. A missing filing year or filing date is "not stated". The company is accepted from the line "Exact name of registrant", or if the first pages and the headings agree on one company and name no other as often. Otherwise the filing goes to `needs review` and nothing is uploaded. A year given only as "FY23" is "not stated" |
 | type | From the recognition rules, or "unknown" |
 | status | See below |
 | active settings version | The version analysts search |
