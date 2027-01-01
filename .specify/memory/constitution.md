@@ -1,3 +1,13 @@
+<!--
+Sync Impact Report (temporary: remove before committing)
+- Version change: 1.0.0 → 1.1.0 (MINOR: one principle added)
+- Reason for the amendment: security, code quality
+- Modified principles: none (I to X unchanged)
+- Added sections: Principle XI, Tests catch silent failures
+- Removed sections: none
+- Follow-up TODOs: none
+-->
+
 # Folio Pagebound Constitution
 
 ## Core Principles
@@ -84,6 +94,16 @@
 
 **Why:** if a result looks wrong, we must find out what happened without guessing.
 
+### XI. Tests catch silent failures
+
+- Any code that affects financial accuracy, source traceability, retrieval quality, or data integrity
+  MUST have a test that verifies the expected behaviour and catches silent failures.
+- Tests MUST run without live Pinecone calls, paid API requests, or internet access.
+- Code MUST be simple enough that another engineer can understand, test, and maintain it easily.
+
+**Why:** Folio must deliver trustworthy financial evidence, and automated tests must catch errors before
+analysts make decisions using incorrect information.
+
 ## Governance
 
 - **Owner:** Vijay Kulkarni.
@@ -92,4 +112,4 @@
   one, PATCH clarifies wording.
 - Every feature plan is checked against these principles before work starts.
 
-**Version**: 1.0.0 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
+**Version**: 1.1.0 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
