@@ -25,7 +25,28 @@
     "labels": {"embedded": true}
   },
   "filing_types": {
-    "annual report": {"recognition": null, "different_settings": {}},
-    "quarterly report": {"recognition": null, "different_settings": {}}
+    "annual report": {
+      "recognition": {
+        "needs": [
+          {"pattern": "\\bannual\\s+report\\b", "first_pages": null, "at_least": 1},
+          {"pattern": "\\byears?\\s+ended\\b", "first_pages": null, "at_least": 5}
+        ],
+        "never": [
+          {"pattern": "\\bquarterly\\s+period\\s+ended\\b", "first_pages": 3, "at_least": 1},
+          {"pattern": "\\b(?:three|six|nine)\\s+months\\s+ended\\b", "first_pages": null, "at_least": 20}
+        ]
+      },
+      "different_settings": {}
+    },
+    "quarterly report": {
+      "recognition": {
+        "needs": [
+          {"pattern": "\\bquarterly\\s+(?:report|period\\s+ended)\\b|\\b10-Q\\b", "first_pages": 3, "at_least": 1},
+          {"pattern": "\\b(?:three|six|nine)\\s+months\\s+ended\\b", "first_pages": null, "at_least": 3}
+        ],
+        "never": []
+      },
+      "different_settings": {}
+    }
   }
 }

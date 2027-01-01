@@ -12,6 +12,9 @@ from . import facts as find_facts
 from . import units
 
 IN_WORDS = re.compile(r"\d\s?(?:thousand|million|billion|crores?|lakhs?)\b", re.I)
+# Who found the company. It is stored and shown with every result, but never embedded (FR-073).
+FOUND_BY_FOLIO = "Found by Folio"
+CONFIRMED_BY_A_PERSON = "Confirmed by a person"
 # Labels must stay shorter than the passage itself, or every passage of a filing would look alike to the model.
 LONGEST_TITLE = 160
 LONGEST_HEADINGS = 300
@@ -22,7 +25,8 @@ def build(blocks: list[dict], facts: dict, file_id: str, settings_version: str, 
 
     Takes the assembled blocks, the facts of the filing, its ID, the settings version, and the settings for its
     type. Raises ValueError if the company is missing, because the filing must then go to a person. Facts that were
-    not found stay None or empty, and are shown as "not stated".
+    not found stay None or empty, and are shown as "not stated". facts may hold company_source. Without it, Folio found
+    the company itself.
     """
     if not facts["company"]:
         raise ValueError("No company was found, so the filing needs review")
@@ -56,7 +60,8 @@ def _describe(chunk: dict, facts: dict) -> dict:
         "pages": sorted(pages),
         "section_path": sources[0]["section_path"],
         "heading_level": sources[0].get("heading_level") or {"level": "unclear", "basis": None},
-        "company": facts["company"], "filing_year": facts["filing_year"], "filing_date": facts["filing_date"],
+        "company": facts["company"], "company_source": facts.get("company_source", FOUND_BY_FOLIO),
+        "filing_year": facts["filing_year"], "filing_date": facts["filing_date"],
         "currency": facts["currency"],
         "periods": _unique(p for t in tables for p in t["periods"]),
         "units": _unique(found_units), "scope": _unique(s for s in scopes if s),

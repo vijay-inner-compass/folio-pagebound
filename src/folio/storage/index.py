@@ -26,7 +26,8 @@ def open_index(client, settings: dict, sleep=time.sleep):
                                               spec=ServerlessSpec(cloud=place["cloud"], region=place["region"])), sleep)
     found = patiently(lambda: client.describe_index(place["name"]), sleep)
     if found.dimension != size:
-        raise ServiceFailed(f"Index {place['name']} has {found.dimension} dimensions, not {size}. Nothing was changed.")
+        raise ServiceFailed(f"Index {place['name']} has {found.dimension} dimensions, not {size}. Nothing was changed.",
+                            "wrong index")
     return client.Index(host=found.host)
 
 
@@ -41,11 +42,13 @@ def metadata(passage: dict) -> dict:
             "has_footnotes": passage["has_footnotes"], "footnote_pages": [str(p) for p in passage["footnote_pages"]]}
 
 
-def upload(index, namespace: str, passages: list[dict], records: Records, settings: dict, sleep=time.sleep) -> int:
+def upload(index, namespace: str, passages: list[dict], records: Records, settings: dict, sleep=time.sleep,
+           progress=lambda done, total: None) -> int:
     """Send the passages to a namespace and return how many were sent.
 
     Every passage must be embedded first; if one is not, KeyError names its record ID. The same record ID replaces
-    the earlier record, so a rerun adds nothing. Sent is not confirmed: call missing() next.
+    the earlier record, so a rerun adds nothing. Sent is not confirmed: call missing() next. progress is called after
+    each batch with the number sent, and how many there are.
     """
     model, choice = settings["embedding"]["model"], options(settings)
     for start in range(0, len(passages), UPSERT_BATCH):
@@ -56,7 +59,20 @@ def upload(index, namespace: str, passages: list[dict], records: Records, settin
                 raise KeyError(f"{passage['record_id']} has no embedding yet")
             vectors.append({"id": passage["record_id"], "values": values, "metadata": metadata(passage)})
         patiently(lambda: index.upsert(vectors=vectors, namespace=namespace), sleep)
+        progress(start + len(vectors), len(passages))
     return len(passages)
+
+
+def confirmed_now(index, namespace: str, record_ids: list[str]) -> int | None:
+    """Return how many records Pinecone gives back in one look, or None if it does not answer.
+
+    Used after an upload that failed. It does not wait, because the filing has failed already.
+    """
+    try:
+        return sum(len(index.fetch(ids=record_ids[start:start + FETCH_BATCH], namespace=namespace).vectors)
+                   for start in range(0, len(record_ids), FETCH_BATCH))
+    except Exception:  # any answer but a count means that the number is not known
+        return None
 
 
 def missing(index, namespace: str, record_ids: list[str], sleep=time.sleep) -> list[str]:

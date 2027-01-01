@@ -81,6 +81,21 @@ def test_a_refused_key_stops_at_once_with_a_plain_message(records, rules, monkey
     assert "key" in str(failed.value) and "made-up-secret" not in str(failed.value) and client.failures == 0
 
 
+def test_the_words_of_the_library_are_never_repeated(records, rules):
+    """Catches filing text or a key that Pinecone's own message contains, shown to Operations."""
+    with pytest.raises(embed.ServiceFailed) as failed:
+        run(FakePinecone(fail_first=1, code=400), records, rules, ["A"])  # the stand-in says "busy"
+    assert "busy" not in str(failed.value) and failed.value.kind == "other"
+
+
+def test_a_limit_is_told_apart_from_a_service_that_is_away(records, rules):
+    """Catches "run again later" when waiting a little cannot help."""
+    for code, kind in ((429, "monthly limit"), (503, "unavailable"), (403, "key refused")):
+        with pytest.raises(embed.ServiceFailed) as failed:
+            run(FakePinecone(fail_first=99, code=code), records, rules, ["A"])
+        assert failed.value.kind == kind
+
+
 def test_a_missing_key_is_explained():
     """Catches a code trace in place of an instruction."""
     with pytest.raises(embed.ServiceFailed, match="PINECONE_API_KEY"):

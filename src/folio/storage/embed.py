@@ -11,7 +11,7 @@ import time
 from collections import deque
 
 from ..chunking.tokens import count
-from ..records.store import Records, safe
+from ..records.store import Records
 
 BATCH_TEXTS = 96  # Pinecone accepts no more texts in one call for this model
 BATCH_TOKENS = 40_000
@@ -21,7 +21,16 @@ BUSY = (408, 429, 500, 502, 503, 504)
 
 
 class ServiceFailed(RuntimeError):
-    """Pinecone could not do what was asked. The message says what happened and what to do next."""
+    """Pinecone could not do what was asked.
+
+    kind is a key of messages.SERVICE, which holds the words that Operations sees. The library's own words are in
+    neither, because they can repeat the key or filing text.
+    """
+
+    def __init__(self, message: str, kind: str = "other"):
+        """Take a message for Engineering, and the kind of problem."""
+        super().__init__(message)
+        self.kind = kind
 
 
 class TooLong(ValueError):
@@ -44,7 +53,8 @@ def connect():
     """Return a Pinecone client. Raises ServiceFailed with an instruction if the key is not set."""
     key = os.environ.get("PINECONE_API_KEY", "").strip()
     if not key:
-        raise ServiceFailed("PINECONE_API_KEY is not set in this window. Set it, and run the command again.")
+        raise ServiceFailed("PINECONE_API_KEY is not set in this window. Set it, and run the command again.",
+                            "key missing")
     from pinecone import Pinecone  # imported here, so that everything offline works without it
     return Pinecone(api_key=key)
 
@@ -63,12 +73,14 @@ def patiently(call, sleep=time.sleep, after_failure=lambda: None):
             code = getattr(error, "status_code", None) or getattr(error, "status", None)
             name = type(error).__name__
             if code in (401, 403):
-                raise ServiceFailed("Pinecone refused the key. Check PINECONE_API_KEY, and run again.") from None
+                raise ServiceFailed("Pinecone refused the key. Check PINECONE_API_KEY, and run again.",
+                                    "key refused") from None
             if not (code in BUSY or "Connection" in name or "Timeout" in name):
-                raise ServiceFailed(f"Pinecone returned an error ({code or name}): {safe(str(error))}") from None
+                raise ServiceFailed(f"Pinecone returned an error ({code or name}).") from None
             if attempt == TRIES:
                 raise ServiceFailed(f"Pinecone was not available after {TRIES} tries ({code or name}). "
-                                    "Nothing is lost. Run again later.") from None
+                                    "Nothing is lost. Run again later.",
+                                    "monthly limit" if code == 429 else "unavailable") from None
             sleep(15 * attempt)
 
 
@@ -92,11 +104,12 @@ def _batches(texts: dict[str, int]):
 
 
 def embed(client, records: Records, settings: dict, texts: list[str], budget: Budget, use: str = "passage",
-          clock=time.monotonic, sleep=time.sleep) -> dict:
+          clock=time.monotonic, sleep=time.sleep, progress=lambda done, total: None) -> dict:
     """Embed the texts that are not saved yet. Return how many were new and reused, and the tokens used.
 
     Raises TooLong before anything is sent if one text is too long, and LimitReached before the call that would
-    pass the limit. Each batch is saved at once, so that the next run continues where this one stopped.
+    pass the limit. Each batch is saved at once, so that the next run continues where this one stopped. progress is
+    called after each batch with the number of texts that are ready, and how many there are.
     """
     model, choice = settings["embedding"]["model"], options(settings, use)
     wanted = list(dict.fromkeys(texts))
@@ -132,4 +145,5 @@ def embed(client, records: Records, settings: dict, texts: list[str], budget: Bu
         budget.used += tokens
         result["tokens"] += tokens
         result["new"] += len(group)
+        progress(result["reused"] + result["new"], len(wanted))
     return result

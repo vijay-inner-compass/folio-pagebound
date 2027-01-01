@@ -34,7 +34,7 @@ read the same run records and use the same wording, so they cannot disagree. The
 | 1 | Identify | New file, or a retry | |
 | 2 | Check | Pages, and pages with text | |
 | 3 | Sort | Filing type | |
-| 4 | Parse | Pages read, tables and flags | "Page 40 of 84" |
+| 4 | Parse | Pages read, tables and flags. Also the pages read only by the fallback parser, if any | "Page 40 of 84" |
 | 5 | Chunk and label | Passages made | |
 | 6 | Embed | Passages embedded, and passages reused | "Passage 96 of 310" |
 | 7 | Upload | Passages sent and confirmed | "Passage 150 of 310" |
@@ -83,6 +83,7 @@ Next: folio run
 | The name is not on the page | Refused: "This name is not printed on page 12" |
 | The page has no text | Refused: "Page 12 has no text, so the name cannot be checked" |
 | There is no such page | Refused, with the number of pages |
+| There is no such file | Refused: "There is no file extract-2022.pdf" |
 | The name, page or person is missing | Refused, and says what is missing |
 | Folio found a company itself | Refused: "Folio found the company in this filing". The found name does not change |
 | The filing needs review for another reason | Refused, with that reason |
@@ -128,6 +129,9 @@ The page saves files to the intake folder and starts the same workflow as `folio
 |---|---|---|
 | Service not available | Pinecone could not be reached | Run again later |
 | Key refused | Pinecone refused the key. The key is never shown | Ask the key's owner to check or replace it |
-| Limit reached | The monthly or per-run limit was reached | Wait for the reset, or ask Engineering |
+| Limit of the Pinecone plan reached | The limit of the Pinecone plan was reached | Wait for the reset, or ask Engineering |
+| Folio's own limit for one run reached | The token limit for one run was reached. Everything so far is saved | Run again to continue, or ask Engineering |
+| Key not set | The Pinecone key is not set in this window | Set the key, and run again |
+| Any other error | Pinecone returned an error | Run again. If it fails again, ask Engineering |
 
 An unfinished filing shows as failed, and its stored passages carry a warning until the retry succeeds.

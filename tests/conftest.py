@@ -161,3 +161,61 @@ def table(columns, rows, title="", before=(), **more):
             "position": 1, "parser": "docling", "box": None, "columns": columns, "rows": rows, "raw_rows": rows,
             "title": title, "before": list(before) or ([title] if title else []), "footnotes": [], "reasons": [],
             "section_path": [], "pages": [1], **more}
+
+
+# --- A whole desk: folders, records and stand-ins, for tests of the workflow and the commands -----------------
+
+COMPANY = "Made-up Widgets, Inc."
+
+
+def annual_report(company=COMPANY, registrant=True, blank=0):
+    """Return the lines of a made-up annual report. Without the registrant line, Folio cannot find the company."""
+    first = [company.upper(), "(Exact name of registrant)"] if registrant else ["MADE-UP REPORT"]
+    return [[*first, "This is the annual report of the company for the year ended December 31, 2022."],
+            ["RESULTS", f"The results of {company} for the year ended December 31, 2022 are in the table below.",
+             "Sales rose in the year ended December 31, 2022 and fell in the year ended December 31, 2021.",
+             "Report of the independent registered public accounting firm on the year ended December 31, 2022.",
+             "The independent registered public accounting firm was paid by the company.",
+             "Item | 2022 | 2021", "Cash | 1,500 | (40)"], *[[] for _ in range(blank)]]
+
+
+def fake_docling(path, page):
+    """Stand in for Docling. A line in capitals is a heading, and lines with bars are a table."""
+    from folio.parsing.page_text import text_on_page
+    items, rows = [], []
+    for line in text_on_page(path, page).split("\n"):
+        if "|" in line:
+            rows.append([cell.strip() for cell in line.split("|")])
+        elif line.strip():
+            items.append(("heading" if line.isupper() else "text", line))
+    return docling_document(*items, *([("table", rows[:1], rows[1:])] if rows else []))
+
+
+@pytest.fixture
+def desk(tmp_path, pinecone, monkeypatch):
+    """Give a test its own folders, records and stand-ins, so that the real commands run without the real services."""
+    from folio import paths, settings
+    from folio.parsing import readers
+    from folio.records.store import Records
+    from folio.storage import embed
+    for name in ("INTAKE", "LIVE", "FILINGS", "PARSED"):
+        monkeypatch.setattr(paths, name, tmp_path / name.lower())
+    paths.INTAKE.mkdir()
+    paths.FILINGS.mkdir()
+    monkeypatch.setattr(paths, "RECORDS", paths.LIVE / "folio.sqlite")
+    monkeypatch.setattr(paths, "LIBRARY_LOG", paths.LIVE / "logs" / "library.log")
+    monkeypatch.setitem(readers.READERS, "docling", lambda: fake_docling)
+    monkeypatch.setattr(embed, "connect", lambda: pinecone)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+
+    def add(name="widgets.pdf", pages=None, folder=None):
+        """Put a made-up PDF in the intake folder, or in another one, and return its path."""
+        return make_pdf((folder or paths.INTAKE) / name, annual_report() if pages is None else pages)
+
+    def run(rules=None):
+        """Do one run over the intake folder, and return {file name: run record}."""
+        from folio.workflow import Workflow
+        records = Records(paths.RECORDS)
+        made = Workflow(records, rules or settings.load()).run()
+        return {records.names(r["file_id"])[-1][0]: r for r in map(records.run, made)}
+    return Thing(add=add, run=run, pinecone=pinecone, records=lambda: Records(paths.RECORDS), paths=paths)

@@ -20,7 +20,7 @@ main setting is missing from this guide.
 | `limits` | `tokens_per_run` stops a run before it uses too much of the monthly allowance. `upload_megabytes` is the largest file the page accepts | 500,000 until E1 is measured (Q5). 50 MB, because the largest supplied filing is 1.6 MB (Q21) |
 | `approval` | Who approved which settings version, and when. `null` means "Not approved yet" | Only Vijay fills this in: `settings_version`, `approved_by` and `date`. It stops counting when a rule changes |
 | `default` | The parser, the fallback parser, the chunking method and the labels for every filing | Even-sized with labels, until the experiments show what is better |
-| `filing_types` | For each type: `recognition`, the rules that recognise it, and `different_settings`, if it needs any | A type gets different settings only if they lead by more than one question (FR-032). `recognition` is `null` until T026 |
+| `filing_types` | For each type: `recognition`, the rules that recognise it, and `different_settings`, if it needs any | A type gets different settings only if they lead by more than one question (FR-032). See "Inside `recognition`" |
 
 ### Inside `default`
 
@@ -32,6 +32,21 @@ main setting is missing from this guide.
 | `chunking.overlap` | Tokens repeated from the passage before. Only for `even` | 64 (Q4), so that a sentence at a cut is whole in one of the two |
 | `chunking.very_small` | Pieces below this size are joined, but only under the same main heading. Only for `structure` | 50 (Q4) |
 | `labels.embedded` | Whether the labels are sent to the model with the text. They are always stored and shown | `false` only in E1, to measure what labels add (FR-029) |
+
+### Inside `recognition`
+
+A filing has a type if every sign in `needs` is there, and none in `never`. If no type fits, or both do, a person looks
+at it. Each sign has a `pattern` (the words to look for), `first_pages` (`null` means the whole filing) and `at_least`
+(how often the words must appear). Changing a sign gives a new settings version.
+
+| Type | Sign | Why this value |
+|---|---|---|
+| Annual | "annual report" once | It is in all 10 supplied filings |
+| Annual | "year ended" 5 times | The lowest count in the 10 filings is 11 |
+| Annual, never | "quarterly period ended" on the first 3 pages | The cover of a quarterly report says this. None of the 10 does |
+| Annual, never | "three, six or nine months ended" 20 times | The highest count in the 10 filings is 2 |
+| Quarterly | "quarterly report", "quarterly period ended" or "10-Q" on the first 3 pages | Annual reports also name quarterly reports, but later |
+| Quarterly | "three, six or nine months ended" 3 times | **Tested only with made-up text.** None of the 10 filings is quarterly |
 
 ## `experiments.json`
 

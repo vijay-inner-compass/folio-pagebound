@@ -1,9 +1,10 @@
 """Keep a record of every important action, in one SQLite file.
 
-Covers FR-026, FR-034 to FR-036, FR-039, FR-040 and FR-057, and data-model.md: Filing, Flag and Records.
+Covers FR-026, FR-034 to FR-036, FR-039, FR-040, FR-057 and FR-073, and data-model.md: Filing, Passage, Flag
+and Records.
 Adapted from the reference project: the run history and the saved embeddings. Changed: state is kept for each
-namespace, status changes are checked, and there are separate records for model calls, flags, uploads,
-refused uploads and removals.
+namespace, status changes are checked, and there are separate records for steps, model calls, flags, uploads,
+refused uploads, removals and companies confirmed by a person.
 """
 import array
 import hashlib
@@ -39,6 +40,12 @@ CREATE TABLE IF NOT EXISTS state (file_id TEXT, settings_version TEXT, namespace
 CREATE TABLE IF NOT EXISTS active (file_id TEXT, namespace TEXT, settings_version TEXT, PRIMARY KEY (file_id, namespace));
 CREATE TABLE IF NOT EXISTS filing_run (id INTEGER PRIMARY KEY, file_id TEXT, settings_version TEXT, namespace TEXT,
     time TEXT, seconds REAL, result TEXT, reason TEXT);
+CREATE TABLE IF NOT EXISTS step (run INTEGER, number INTEGER, name TEXT, state TEXT, done INTEGER, total INTEGER,
+    counts TEXT, next_step TEXT, time TEXT, seconds REAL, PRIMARY KEY (run, number));
+CREATE TABLE IF NOT EXISTS passage (record_id TEXT PRIMARY KEY, file_id TEXT, settings_version TEXT, position INTEGER,
+    fields TEXT);
+CREATE TABLE IF NOT EXISTS company_confirmation (id INTEGER PRIMARY KEY, file_id TEXT, company TEXT, page INTEGER,
+    confirmed_by TEXT, time TEXT, ended TEXT);
 CREATE TABLE IF NOT EXISTS refused_upload (id INTEGER PRIMARY KEY, original_name TEXT, time TEXT, reason TEXT);
 CREATE TABLE IF NOT EXISTS model_call (id INTEGER PRIMARY KEY, model TEXT, purpose TEXT, time TEXT, tokens TEXT,
     success INTEGER, seconds REAL);
@@ -49,7 +56,9 @@ CREATE TABLE IF NOT EXISTS flag (id INTEGER PRIMARY KEY, file_id TEXT, settings_
     table_id TEXT, reason TEXT, time TEXT, UNIQUE (file_id, settings_version, page, table_id, reason));
 CREATE TABLE IF NOT EXISTS saved_embedding (key TEXT PRIMARY KEY, vector BLOB);
 """
-READABLE = ("filing", "file_name", "state", "filing_run", "refused_upload", "model_call", "upload", "removal", "flag")
+# The passages are left out, because they hold filing text and these records are shown on screen (FR-039).
+READABLE = ("filing", "file_name", "state", "filing_run", "step", "refused_upload", "model_call", "upload", "removal",
+            "flag", "company_confirmation")
 
 
 def now() -> str:
@@ -161,6 +170,48 @@ class Records:
         self._write("UPDATE filing_run SET result = ?, reason = ?, seconds = ? WHERE id = ?",
                     result, safe(reason), seconds, run)
 
+    def run(self, run: int) -> dict:
+        """Return one run by its number. An unknown number raises TypeError."""
+        return dict(self.db.execute("SELECT * FROM filing_run WHERE id = ?", (run,)).fetchone())
+
+    def last_run(self, file_id: str) -> dict | None:
+        """Return the latest run that worked on a file. Skipped runs do not count, because they changed nothing."""
+        row = self.db.execute("SELECT * FROM filing_run WHERE file_id = ? AND result != 'skipped' ORDER BY id DESC",
+                              (file_id,)).fetchone()
+        return dict(row) if row else None
+
+    def start_step(self, run: int, number: int, name: str) -> None:
+        """Record that a run reached a step."""
+        self._write("INSERT INTO step (run, number, name, state, counts, time) VALUES (?, ?, ?, 'running', '{}', ?)",
+                    run, number, name, now())
+
+    def set_progress(self, run: int, number: int, done: int, total: int) -> None:
+        """Record how many pages or passages of a step are done."""
+        self._write("UPDATE step SET done = ?, total = ? WHERE run = ? AND number = ?", done, total, run, number)
+
+    def finish_step(self, run: int, number: int, state: str, counts: dict, seconds: float,
+                    next_step: str | None = None) -> None:
+        """Record how a step ended: "done", "skipped", "failed" or "needs review", with its counts."""
+        self._write("UPDATE step SET state = ?, counts = ?, seconds = ?, next_step = ? WHERE run = ? AND number = ?",
+                    state, json.dumps(counts), seconds, next_step, run, number)
+
+    def steps(self, run: int) -> list[dict]:
+        """Return the steps that a run reached, in order."""
+        return [dict(row) for row in self.db.execute("SELECT * FROM step WHERE run = ? ORDER BY number", (run,))]
+
+    def save_passages(self, passages: list[dict]) -> None:
+        """Keep the full passages on this computer. Pinecone holds only their IDs, pages and markers."""
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO passage VALUES (?, ?, ?, ?, ?)", [
+                (p["record_id"], p["file_id"], p["settings_version"], p["position"], json.dumps(p, ensure_ascii=False))
+                for p in passages])
+
+    def passages(self, file_id: str, settings_version: str) -> list[dict]:
+        """Return the kept passages of a file for one settings version, in order."""
+        return [json.loads(row[0]) for row in self.db.execute(
+            "SELECT fields FROM passage WHERE file_id = ? AND settings_version = ? ORDER BY position",
+            (file_id, settings_version))]
+
     def add_refused_upload(self, original_name: str, reason: str) -> None:
         """Record an upload that was refused. The file itself is not kept."""
         self._write("INSERT INTO refused_upload (original_name, time, reason) VALUES (?, ?, ?)",
@@ -172,16 +223,32 @@ class Records:
         self._write("INSERT INTO model_call (model, purpose, time, tokens, success, seconds) VALUES (?, ?, ?, ?, ?, ?)",
                     model, purpose, now(), "not applicable" if tokens is None else str(tokens), int(success), seconds)
 
-    def add_upload(self, file_id: str, settings_version: str, namespace: str, sent: int, confirmed: int) -> None:
-        """Record how many passage records were sent and confirmed in the current attempt."""
+    def add_upload(self, file_id: str, settings_version: str, namespace: str, sent: int,
+                   confirmed: int | None) -> None:
+        """Record how many passage records were sent and confirmed in the current attempt.
+
+        Give confirmed as None if Pinecone could not be asked. Unknown must not look like zero.
+        """
         row = self._state(file_id, settings_version, namespace)
         self._write("INSERT INTO upload (file_id, settings_version, namespace, attempt, sent, confirmed, time) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)", file_id, settings_version, namespace,
                     row["attempt"] if row else 0, sent, confirmed, now())
 
     def add_removal(self, file_id: str, asked_by: str) -> None:
-        """Record that a filing was removed, and who asked for it."""
+        """Record that a filing was removed, and who asked for it. A confirmed company stops counting, but is kept."""
+        self._write("UPDATE company_confirmation SET ended = ? WHERE file_id = ? AND ended IS NULL", now(), file_id)
         self._write("INSERT INTO removal (file_id, time, asked_by) VALUES (?, ?, ?)", file_id, now(), safe(asked_by))
+
+    def add_confirmation(self, file_id: str, company: str, page: int, confirmed_by: str) -> None:
+        """Record the company that a person confirmed, as printed on the page. Earlier confirmations are kept."""
+        self._write("INSERT INTO company_confirmation (file_id, company, page, confirmed_by, time) "
+                    "VALUES (?, ?, ?, ?, ?)", file_id, company, page, safe(confirmed_by), now())
+
+    def confirmation(self, file_id: str) -> dict | None:
+        """Return the confirmation that counts: the latest one since the filing was last removed. None if none."""
+        row = self.db.execute("SELECT * FROM company_confirmation WHERE file_id = ? AND ended IS NULL "
+                              "ORDER BY id DESC", (file_id,)).fetchone()
+        return dict(row) if row else None
 
     def add_flag(self, file_id: str, settings_version: str, page: int, reason: str, table_id: str = "") -> None:
         """Record a flag with its page and reason. Raises ValueError for a reason that is not in the fixed list.

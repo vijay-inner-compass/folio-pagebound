@@ -25,3 +25,17 @@ Still not recognised:
 - Years printed as "'23" are not read as a period.
 - Currency codes in place of signs, such as "INR 1,234" or "USD 1,234", are not counted when finding the currency. In the
   doubt checks, "(INR 1,234)" is read as positive, so a lost bracket may not be flagged.
+
+## A company confirmed by a person
+
+- **The wrong company can be confirmed**, if its name is also on the page given. Folio only checks that the words are
+  printed there, so part of a name is accepted too. Every passage is marked "Confirmed by a person", with the page in
+  the records, so it can be checked.
+- **A name without text cannot be confirmed**, for example a name that is only in a logo or on a scanned page. Choose
+  another page where the name is printed as text.
+
+## Types of filing
+
+- Folio knows annual and quarterly reports. Any other type goes to a person.
+- None of the 10 supplied filings is a quarterly report, so that rule was tested only with made-up text.
+- An annual report with many quarterly tables may go to a person, because both types could fit.

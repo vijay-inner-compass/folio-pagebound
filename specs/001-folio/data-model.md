@@ -64,14 +64,16 @@ A flag is never removed by the fallback parser.
 | Record | Fields |
 |---|---|
 | Filing run | File ID, settings version, start time, processing time, result, failure reason |
+| Step | Filing run, number, name, state (running, done, skipped, failed or needs review), progress, main counts, next step, time, processing time. One for each of the 8 steps that a run reached. The command and the page read these |
 | Refused upload | Original file name, time, reason. The file itself is not kept |
 | Model call | Model, purpose, time, tokens, success |
-| Upload | File ID, settings version, sent, confirmed |
+| Upload | File ID, settings version, sent, confirmed. Confirmed is empty if Pinecone could not be asked |
 | Removal | File ID, time, who asked |
 | Company confirmation | File ID, company as printed on the page, physical page, who confirmed it, time. Accepted only when the name is on that page. The latest one counts, and earlier ones are kept. It stops counting when the filing is removed |
 | Saved embedding | Key from model, embedding options (vector size and input type) and exact text; the vector. The settings version is not part of the key |
 
-Logs hold IDs and counts only.
+Logs hold IDs and counts only. Passages are kept in the same file, but are not one of these records, because they hold
+filing text.
 
 ## Search (kept separately from the logs)
 Time, question typed, record IDs returned in order, settings version.
