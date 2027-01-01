@@ -125,7 +125,8 @@ Steps 4 to 7 can fail. The file then shows as failed with the reason, and a retr
   stays, even if the fallback reads the table.
 - **Doubt checks** (FR-011): two or more amounts in one cell; a heading that mixes years or amounts; a number on
   the page missing from the extracted table; missing column headings or period. The third check compares the
-  table with page text read separately by pdfplumber, including brackets and minus signs.
+  table with page text read separately by pdfplumber, including brackets and minus signs. A table that the parser
+  reads as plain text has lost its headings, so its page is flagged as "column headings or period missing".
 - **Tables that continue**: headings and units are carried forward only when the second part is on the next
   page, has the same number of columns, and has a repeated title or a "continued" mark. Every page is listed.
   Otherwise the table is flagged. Incyte 42-43 has neither mark, so its expected result is a flag.
@@ -180,6 +181,10 @@ default, so the plan sets it to return an error instead.
 - Fixed rules write the labels: company, period, section path, table title, units, and scope when stated. No AI
   model is used.
 - Labels are embedded with the text, and also stored separately and marked as added.
+- **Periods**: two separate facts are kept, the filing's year and the periods of each table.
+  - A table's label uses the periods in its own headings or title. A table is never labelled with only the filing's year.
+  - Text keeps the filing's year, worded as "Filing year", so that it is not read as the period of every figure in it.
+  - If a table's period is not found, the table is flagged (FR-011). The filing's year is not used in its place.
 - **Units** (FR-065): the label lists every unit found.
   - Each row or column keeps its own unit, taken from its heading, its row name or the signs in its cells, such as %
     or $.

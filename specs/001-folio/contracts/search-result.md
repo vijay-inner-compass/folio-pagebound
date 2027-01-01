@@ -9,7 +9,7 @@
 | Item | If missing |
 |---|---|
 | Company, file name, physical page or pages | Never missing |
-| Period | "not stated", with the flag for tables |
+| Period: a table shows its own periods, and text shows "Filing year" | "not stated", with the flag for tables |
 | Filing date | "not stated", no flag |
 | Currency, unit and scope, when it contains a figure. Each figure has the unit of its own row or column | "not stated", no flag for this alone. Easy to see |
 | Original text | In full, or "This passage has been cut short" |

@@ -10,7 +10,7 @@ All local data stays outside the repository.
 |---|---|
 | file ID | From the file's content, so a new name gives the same ID |
 | file names | Every name it was added under. For an upload, the original name and the cleaned name |
-| company, period, filing date | As found. A missing period or filing date is "not stated". With no company, the filing goes to `needs review` and nothing is uploaded |
+| company, filing year, filing date | As found. The filing year is never used as the period of a table. A missing filing year or filing date is "not stated". With no company, the filing goes to `needs review` and nothing is uploaded |
 | type | From the recognition rules, or "unknown" |
 | status | See below |
 | active settings version | The version analysts search |
@@ -29,6 +29,7 @@ skipped run does not change the status. `succeeded` requires sent = confirmed.
 | pages | Every physical page, including heading and footnote pages |
 | section path | Main heading and sub-heading |
 | heading level | Main, sub or unclear, and what it was based on: numbering, position or font |
+| filing year, periods | Two separate facts. Text shows "Filing year". A table shows the periods in its own headings or title. If none is found, "not stated" and a flag |
 | units, scope | Every unit found, and Consolidated, Company or "not stated". Scope is in the embedded text only when stated |
 | contains a figure | If yes, currency, unit and scope must be shown, or "not stated" |
 | part number | When a table or a long text section is split |
@@ -36,7 +37,7 @@ skipped run does not change the status. `succeeded` requires sent = confirmed.
 | parent ID | Parent-child only. Points to a sub-section |
 
 ## Table
-Title, row and column headings, periods, the main unit, the unit of each row or column and where it was found, currency,
+Title, row and column headings, periods (only from its own headings or title), the main unit, the unit of each row or column and where it was found, currency,
 scope and where it was found, footnotes, all pages, parser
 used, and both readings when the fallback ran. Values keep brackets and signs as printed. Analysts see the fallback's reading, flagged, or
 Docling's if the fallback failed or is also doubtful.
