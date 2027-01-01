@@ -6,6 +6,8 @@ without the others, and nothing is saved here.
 """
 import hashlib
 import re
+import sys
+import unicodedata
 from pathlib import Path
 
 import pdfplumber
@@ -13,6 +15,11 @@ import pdfplumber
 # pdfplumber joins letters that are closer than this many points. Its default of 3 glues words together in
 # tightly set filings ("Netinterestincome"), which would make true text look as if it were missing.
 LETTER_GAP = 1.5
+
+# Every character that Unicode calls a currency sign, so that no currency is forgotten.
+CURRENCY_SIGNS = "".join(c for c in map(chr, range(sys.maxunicode + 1)) if unicodedata.category(c) == "Sc")
+# One sign as printed: "$", "₹", "US$", "Rs" or "Rs.". It is part of larger patterns, so it has no group of its own.
+SIGN = rf"(?:(?<![A-Za-z])Rs\.?|(?:(?<![A-Za-z])[A-Z]{{1,3}})?[{re.escape(CURRENCY_SIGNS)}])"
 
 DOT_LEADERS = re.compile(r"(?:\s?\.){4,}")
 PLAIN = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "—": "-", "–": "-", "‐": "-", "‑": "-", "−": "-"})

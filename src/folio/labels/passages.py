@@ -11,7 +11,7 @@ from ..parsing.doubt import FIGURE
 from . import facts as find_facts
 from . import units
 
-IN_WORDS = re.compile(r"\d\s?(?:thousand|million|billion)\b", re.I)
+IN_WORDS = re.compile(r"\d\s?(?:thousand|million|billion|crores?|lakhs?)\b", re.I)
 # Labels must stay shorter than the passage itself, or every passage of a filing would look alike to the model.
 LONGEST_TITLE = 160
 LONGEST_HEADINGS = 300

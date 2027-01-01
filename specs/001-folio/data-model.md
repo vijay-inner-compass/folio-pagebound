@@ -10,7 +10,7 @@ All local data stays outside the repository.
 |---|---|
 | file ID | From the file's content, so a new name gives the same ID |
 | file names | Every name it was added under. For an upload, the original name and the cleaned name |
-| company, filing year, filing date | As found. The filing year is never used as the period of a table. A missing filing year or filing date is "not stated". With no company, the filing goes to `needs review` and nothing is uploaded |
+| company, filing year, filing date | As found. The filing year is never used as the period of a table. A missing filing year or filing date is "not stated". The company is accepted only from the line "Exact name of registrant", and only if the headings do not mainly name another company. Otherwise the filing goes to `needs review` and nothing is uploaded. A year given only as "FY23" is "not stated" |
 | type | From the recognition rules, or "unknown" |
 | status | See below |
 | active settings version | The version analysts search |
@@ -29,8 +29,8 @@ skipped run does not change the status. `succeeded` requires sent = confirmed.
 | pages | Every physical page, including heading and footnote pages |
 | section path | Main heading and sub-heading |
 | heading level | Main, sub or unclear, and what it was based on: numbering, position or font |
-| filing year, periods | Two separate facts. Text shows "Filing year". A table shows the periods in its own headings or title. If none is found, "not stated" and a flag |
-| units, scope | Every unit found, and Consolidated, Company or "not stated". Scope is in the embedded text only when stated |
+| filing year, periods | Two separate facts. Text shows "Filing year". A table shows the periods in its own headings or title. If none is found, or if a year is given only as "FY23", "not stated" and a flag |
+| units, scope | Every unit found, and Consolidated, Company or "not stated". "Group" is never Company. Scope is in the embedded text only when stated |
 | contains a figure | If yes, currency, unit and scope must be shown, or "not stated" |
 | part number | When a table or a long text section is split |
 | table ID, `has_footnotes`, footnote page | Tables only |

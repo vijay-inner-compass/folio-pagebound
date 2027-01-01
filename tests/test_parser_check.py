@@ -2,6 +2,8 @@
 
 Covers FR-027 and FR-061. A comparison that misses a mistake would lead to the wrong parser. All figures are made up.
 """
+import tomllib
+
 from conftest import docling_document
 
 from folio.evaluation import parsers
@@ -76,3 +78,17 @@ def test_blank_places_in_the_form_are_ignored():
     """Catches a half-filled form reported as parser mistakes."""
     blank = {"reading_order": [], "footnotes": [], "cells": [{"row": "", "column": [], "value": ""}]}
     assert parsers.compare(page(), blank) == []
+
+
+def test_a_new_form_names_the_pages_but_holds_no_answers():
+    """Catches expected values kept in the code, where they could be mistaken for facts that Folio read."""
+    form = tomllib.loads(parsers._form())
+    assert [(p["filing"], p["pages"]) for p in form["pages"]] == [
+        ("Medallion", [28]), ("Medallion", [45]), ("Wheeler", [69]), ("Incyte", [42, 43]), ("Armadale", [23, 24]),
+        ("Weis", [4])]
+    assert [(h["filing"], h["pages"]) for h in form["headings"]] == [("Medallion", [28, 29]), ("Armadale", [32, 33])]
+    for page_form in form["pages"]:
+        assert page_form["cells"] == [{"row": "", "column": [], "value": ""}] * 3
+        assert page_form["reading_order"] == page_form["footnotes"] == []
+        assert page_form.get("continues", "") == ""
+    assert all(item == {"text": "", "level": ""} for h in form["headings"] for item in h["items"])

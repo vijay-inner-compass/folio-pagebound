@@ -7,6 +7,8 @@ periods are separate facts, and a fact that is not found is None. No AI model is
 import re
 from collections import Counter
 
+from ..parsing.page_text import CURRENCY_SIGNS
+
 MONTH = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
 DATE = rf"(?:{MONTH}\s+\d{{1,2}},?\s+(?:19|20)\d\d|\d{{1,2}}\s+{MONTH},?\s+(?:19|20)\d\d)"
 COMPANY = re.compile(r"([A-Z][\w&.,'’ -]{1,60}?(?:,?\s(?:Inc|INC|Corp|CORP|Ltd|LTD)\b\.?|\s(?:Corporation|CORPORATION"
@@ -17,7 +19,9 @@ SIGNED_ON = re.compile(rf"\bdated?:?\s*({DATE})", re.I)
 LENGTH = r"(?:(?:for\s+the\s+)?(?:(?:three|six|nine|twelve)\s+months|(?:52|53)\s+weeks|(?:fiscal\s+)?years?|quarters?|period)\s+ended\s+)"
 # A year in the name of a loan or a plan is not the period of the figures ("2029 Notes", "due 2031").
 PERIOD = re.compile(rf"(?<!due )(?<!due in )({LENGTH}?(?:{MONTH}\s+\d{{1,2}},?\s+|\d{{1,2}}\s+{MONTH},?\s+)?"
-                    rf"(?:\b(?:fiscal|FY|Q[1-4])\s?)?\b(?:19|20)\d\d)\b(?!\s+(?:\w+\s+)?(?:Notes?|Plan|Credit|Loan|Bonds?)\b)", re.I)
+                    rf"(?:\b(?:fiscal|FY|Q[1-4])\s?|\b)(?:19|20)\d\d)\b(?!\s+(?:\w+\s+)?(?:Notes?|Plan|Credit|Loan|Bonds?)\b)", re.I)
+# "FY23", "Q4FY23" or "FY2023-24". Which months it covers is not said, so it is never turned into a full year.
+SHORT_YEAR = re.compile(r"FY\s?['’]?(?:\d\d(?!\d)|(?:19|20)\d\d\s?[-–/]\s?\d\d(?!\d))", re.I)
 
 
 def filing_facts(blocks: list[dict]) -> dict:
@@ -25,40 +29,55 @@ def filing_facts(blocks: list[dict]) -> dict:
 
     The caller must send a filing without a company to review (data-model.md).
     """
-    return {"company": _company(blocks), "filing_year": _filing_year(blocks), "filing_date": _filing_date(blocks),
+    return {"company": find_company(blocks)[0], "filing_year": _filing_year(blocks), "filing_date": _filing_date(blocks),
             "currency": _currency(" ".join(b["text"] for b in blocks))}
 
 
-def _company(blocks: list[dict]) -> str | None:
-    """Return the company's name as the filing spells it.
+def find_company(blocks: list[dict]) -> tuple[str | None, str]:
+    """Return the company's name as the filing spells it, and why. None means that the filing needs review.
 
-    A US cover page prints the name just above "Exact name of registrant", which is the surest place. Otherwise the
-    name used most often in headings is taken, because a name used once may be a customer or a bank.
+    The name must stand just above "Exact name of registrant", as on a US cover page. If that line is missing, or if
+    the headings do not mainly name the same company, a person must decide. A name that is only used often may be a
+    customer or a bank.
     """
+    name = None
     for place, block in enumerate(blocks):
         cue = re.search(r"\(?exact name of (?:the )?registrant", block["text"], re.I)
         if cue:
             above = block["text"][:cue.start()].strip() or (blocks[place - 1]["text"].strip() if place else "")
             name = above.split("\n")[-1].strip()
-            if name and len(name) <= 100:
-                return name
-    names = Counter(match.group(1).strip() for b in blocks if b["type"] in ("heading", "page_header")
-                    for match in [COMPANY.search(b["text"])] if match)
-    if not names:
-        names = Counter(m.strip() for b in blocks if b["type"] == "paragraph" and b["page"] <= 3
-                        for m in COMPANY.findall(b["text"]))
-    spellings = Counter()
-    for name, count in names.items():
-        spellings[name.lower()] += count  # the same name in capitals is the same company
-    if not spellings:
-        return None
-    best = spellings.most_common(1)[0][0]
-    return max((n for n in names if n.lower() == best), key=lambda n: names[n])
+            break
+    else:
+        return None, "no registrant line"
+    if not name or len(name) > 100:
+        return None, "no name above the registrant line"
+    same, others = 0, Counter()
+    for block in blocks:
+        if block["type"] in ("heading", "page_header"):
+            for found in COMPANY.findall(block["text"]):
+                if _core(name) in _core(found):
+                    same += 1
+                else:
+                    others[_core(found)] += 1
+    if others and others.most_common(1)[0][1] >= same:
+        return None, "the registrant line and the headings disagree"
+    return name, "registrant line, and the headings agree" if same else "registrant line, and no heading names a company"
+
+
+def _core(name: str) -> str:
+    """Return a name without case, spaces, punctuation and its ending, for comparing "Foods, Inc." with "FOODS INC"."""
+    name = re.sub(r",?\s(?:inc|corp|ltd|corporation|plc|limited|llc|n\.v)\.?\s*$", "", name.strip(), flags=re.I)
+    return re.sub(r"[\W_]+", "", name).lower()
 
 
 def _filing_year(blocks: list[dict]) -> str | None:
-    """Return the year that the filing covers: from its first pages if stated there, or else the year named most."""
+    """Return the year that the filing covers: from its first pages if stated there, or else the year named most.
+
+    None if only a short year such as "FY23" says what the filing covers. A full year beside it may be an earlier one.
+    """
     for group in ([b for b in blocks if b["page"] <= 3], blocks):
+        if any(SHORT_YEAR.search(b["text"]) for b in group if b["type"] != "table"):
+            return None
         years = Counter(year for b in group if b["type"] != "table" for year in YEAR_END.findall(b["text"]))
         if years:
             return years.most_common(1)[0][0]
@@ -75,26 +94,50 @@ def _filing_date(blocks: list[dict]) -> str | None:
 def _currency(text: str) -> str | None:
     """Return the main currency. None if no sign is found, or if no sign is clearly used most.
 
-    "$" is called USD only if the filing mentions the United States, because other countries use "$" too.
+    "$" is called USD only if the filing mentions the United States, and "Rs" is called INR only if it mentions India,
+    because other countries use them too. A sign without a known name is returned as printed.
     """
-    signs = Counter({sign: text.count(sign) for sign in "$£€"})
-    (first, most), (_, second) = signs.most_common(2)
+    signs = Counter(c for c in text if c in CURRENCY_SIGNS)
+    signs["Rs"] = len(re.findall(r"(?<![A-Za-z])Rs(?![A-Za-z])", text))
+    if signs["₹"] or re.search(r"\bIndian?\b", text, re.I):
+        signs["₹"] += signs.pop("Rs")  # both are Indian rupees
+    (first, most), (_, second) = [*signs.most_common(2), ("", 0), ("", 0)][:2]
     if not most or most < 2 * second:
         return None
     if first == "$":
         return "USD" if re.search(r"united states|u\.\s?s\.", text, re.I) else "$"
-    return {"£": "GBP", "€": "EUR"}[first]
+    return {"£": "GBP", "€": "EUR", "₹": "INR"}.get(first, first)
+
+
+def _year_rows(table: dict) -> list[str]:
+    """Return the row names that are only a year, such as "2023" or "FY23"."""
+    return [row[0] for row in table["rows"] if row and (re.fullmatch(r"\W*(?:19|20)\d\d\W*", row[0])
+                                                        or SHORT_YEAR.fullmatch(row[0].strip()))]
+
+
+def short_years(table: dict) -> bool:
+    """Return True if the table gives a period only as a short year, such as "FY23".
+
+    A short year in the title does not count if the headings give full years.
+    """
+    headings, title = " ".join(" ".join(parts) for parts in table["columns"]), [table["title"], *table.get("title_lines", [])]
+    if SHORT_YEAR.search(" ".join([headings, *_year_rows(table)])):
+        return True
+    return bool(SHORT_YEAR.search(" ".join(title))) and not PERIOD.search(headings)
 
 
 def table_periods(table: dict) -> list[str]:
     """Return the periods of a table as printed, from its own headings or title. An empty list means not found.
 
     Headings come first, then the title, then years that are row names. The filing's year is never used here: a
-    filing for 2022 also holds tables for 2021.
+    filing for 2022 also holds tables for 2021. With a short year such as "FY23", no period is given at all: a full
+    year beside it would look like the period of every figure.
     """
+    if short_years(table):
+        return []
     places = ([" ".join(parts) for parts in table["columns"]],
               [table["title"], *table.get("title_lines", [])],
-              [row[0] for row in table["rows"] if row and re.fullmatch(r"\W*(?:19|20)\d\d\W*", row[0])])
+              _year_rows(table))
     for texts in places:
         found = list(dict.fromkeys(re.sub(r"\s+", " ", match).strip() for text in texts for match in PERIOD.findall(text)))
         if found:
@@ -108,10 +151,16 @@ COMPANY_ONLY = re.compile(r"\b(?:parent\s+)?company(?:[- ]only)?\s+(?:statements
                           r"|\b(?:parent|company)[- ](?:company[- ])?only\b", re.I)
 
 
+GROUP = re.compile(r"\bgroup\b", re.I)
+
+
 def scope_in(text: str) -> str | None:
-    """Return "Consolidated" or "Company" if the text states one of them. None if it states neither, or both."""
+    """Return "Consolidated" or "Company" if the text states one of them. None if it states neither, or both.
+
+    "Group" is never the company alone, so a text that names both the group and the company gives None.
+    """
     group, company = CONSOLIDATED.search(text), COMPANY_ONLY.search(text)
-    if bool(group) == bool(company):
+    if bool(group) == bool(company) or (company and GROUP.search(text)):
         return None
     return "Consolidated" if group else "Company"
 
@@ -119,14 +168,18 @@ def scope_in(text: str) -> str | None:
 def scope(block: dict) -> tuple[str | None, str | None]:
     """Return the scope of a table or text, and where it was stated: "title" or "section". Both None if not stated.
 
-    The nearest statement counts: first the title, then the sub-heading, then the main heading.
+    The nearest statement counts: first the title, then the sub-heading, then the main heading. Once "Group" is
+    named, a "Company" further away is not used. Columns for both the group and the company give no single scope.
     """
-    for text in [block.get("title", ""), *block.get("title_lines", [])]:
+    parts = {re.sub(r"^the\s+", "", part.strip().lower()) for column in block.get("columns", []) for part in column}
+    if {"group", "company"} <= parts:
+        return None, None
+    group_named = "group" in parts
+    places = [(text, "title") for text in [block.get("title", ""), *block.get("title_lines", [])]]
+    places += [(text, "section") for text in reversed(block.get("section_path", []))]
+    for text, place in places:
+        group_named = group_named or bool(GROUP.search(text))
         if CONSOLIDATED.search(text) or COMPANY_ONLY.search(text):
             found = scope_in(text)
-            return (found, "title") if found else (None, None)
-    for text in reversed(block.get("section_path", [])):
-        if CONSOLIDATED.search(text) or COMPANY_ONLY.search(text):
-            found = scope_in(text)
-            return (found, "section") if found else (None, None)
+            return (found, place) if found and not (found == "Company" and group_named) else (None, None)
     return None, None

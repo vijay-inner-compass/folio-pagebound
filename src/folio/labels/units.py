@@ -6,11 +6,26 @@ A unit has a kind, used for comparing ("thousands", "%"), and the words that the
 """
 import re
 
-SCALES = ("thousands", "millions", "billions")
+INDIAN = ("crore", "lakh")  # 10 million and 100,000. They are never turned into millions or thousands.
+SCALES = ("thousands", "millions", "billions", *INDIAN)
+RUPEES = r"(?:₹|(?<![a-z])rs\.?|\binr\b|\brupees\b)"
+
+
+def _indian(words: str) -> re.Pattern:
+    """Return the pattern of a unit such as "in crore", "₹ in crore" or "(crore)".
+
+    "₹500 crore" is an amount and not the unit of a table, so a number in between does not match.
+    """
+    return re.compile(rf"(?:{RUPEES}\s*)?\bin\s+(?:{RUPEES}\s*)?(?:{words})\b|{RUPEES}\s*(?:{words})\b"
+                      rf"|(?<=\()(?:{words})(?=\))", re.I)
+
+
 # The order matters: the first kind that fits a row or column is used, so the most specific comes first.
 KINDS = [
     ("per share", re.compile(r"\bper\s+(?:\w+\s+){0,3}?shares?\b|\bpence per\b", re.I)),
     ("%", re.compile(r"%|\bper\s?cent(?:age)?s?\b", re.I)),
+    ("crore", _indian("crores?|cr")),
+    ("lakh", _indian("lakhs?|lacs")),
     ("thousands", re.compile(r"(?:(?:u\.?s\.?\s+)?(?:dollars|amounts|figures)\s+)?(?:expressed\s+)?in\s*thousands"
                              r"|[$£€]\s?['’]?000s?\b|['’]000s?\b|\bthousands? of (?:dollars|pounds)", re.I)),
     ("millions", re.compile(r"(?:(?:u\.?s\.?\s+)?(?:dollars|amounts|figures)\s+)?(?:expressed\s+)?in\s*millions"
@@ -39,10 +54,21 @@ def kinds(text: str) -> list[tuple[str, str]]:
 def in_text(text: str) -> list[str]:
     """Return the units that ordinary text states, in a fixed order. Empty if there are none."""
     found = [printed for _, printed in kinds(text)]
-    for word in ("thousand", "million", "billion"):
-        if re.search(rf"\d\s?{word}\b", text, re.I):
+    for word in ("thousand", "million", "billion", *INDIAN):
+        if re.search(rf"\d\s?{word}{'s?' if word in INDIAN else ''}\b", text, re.I):
             found.insert(0, word)
     return list(dict.fromkeys(found))
+
+
+def _mixed(found) -> bool:
+    """Return True if crore or lakh stands among these kinds together with any other scale."""
+    scales = {kind for kind in found if kind in SCALES}
+    return len(scales) > 1 and bool(scales & set(INDIAN))
+
+
+def _scales_in(text: str) -> list[str]:
+    """Return the kind of every scale that a text states, without its exceptions."""
+    return [kind for kind, _ in kinds(EXCEPTION.sub("", text)) if kind in SCALES]
 
 
 def _scale(text: str) -> tuple[str, str] | None:
@@ -103,12 +129,21 @@ def find(table: dict) -> dict:
     conflict = bool(title and sentence and title[0] != sentence[0])
     if shared and (title or sentence) and shared[0] != (title or sentence)[0]:
         main, source, conflict = None, None, True  # neither can be trusted over the other
+    above = [_scales_in(text) for text in [table["title"], *lines, *others, *headings[:1]]]
+    if any(map(_mixed, above)):
+        main, source = None, None  # "₹ in crore, US$ in millions" does not say which figures are which
+    conflict = conflict or _mixed(kind for found in above for kind in found)
 
     rows, clashes = _rows(table), set()
     for r, row_unit in enumerate(rows):
         for c, column_unit in enumerate(columns):
             filled = c and c < len(table["rows"][r]) and re.search(r"\d", table["rows"][r][c])
-            if filled and column_unit and row_unit and row_unit != "unclear" and _clash(row_unit, column_unit, headings[c]):
+            if not filled:
+                continue
+            if column_unit and row_unit and row_unit != "unclear" and _clash(row_unit, column_unit, headings[c]):
+                clashes.add((r, c))
+            own = _scales_in(headings[c]) + _scales_in(table["rows"][r][0])
+            if _mixed(own + ([main[0]] if main and own else [])):
                 clashes.add((r, c))
     used = [main] + [u for u in columns if u] + [u for u in rows if u and u != "unclear"]
     return {"main": main[1] if main else None, "main_from": source, "columns": columns, "rows": rows,
@@ -122,8 +157,8 @@ def _clash(row: tuple, column: tuple, heading: str) -> bool:
         return False
     if column[0] == "%" and (CHANGE.search(heading) or row[0] in ("per share", "shares")):
         return False  # "% change" of a per-share figure is a percentage, and the row only says of what
-    # Shares can be counted in thousands. Every other pair is a real conflict.
-    return {row[0], column[0]} not in ({"shares", "thousands"}, {"shares", "millions"})
+    # Shares can be counted in thousands or in crore. Every other pair is a real conflict.
+    return {row[0], column[0]} not in [{"shares", scale} for scale in ("thousands", "millions", *INDIAN)]
 
 
 def of(found: dict, row: int, column: int) -> str | None:

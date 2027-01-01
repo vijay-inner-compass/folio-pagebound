@@ -12,8 +12,11 @@ heading parts for each column), rows, raw_rows (exactly what the parser gave), f
 """
 import re
 
+from .page_text import SIGN
+
 YEAR = re.compile(r"\b(?:19|20)\d\d\b")
-UNIT_LINE = re.compile(r"\b(?:in|expressed in)\s+(?:u\.?s\.?\s+)?(?:dollars|thousands|millions|billions)|£.?000|\$000", re.I)
+UNIT_LINE = re.compile(rf"\b(?:in|expressed in)\s+(?:u\.?s\.?\s+|{SIGN}\s*)?(?:dollars|thousands|millions|billions|crores?|lakhs?|lacs)\b"
+                       rf"|{SIGN}\s*(?:crores?|lakhs?|lacs)\b|£.?000|\$000", re.I)
 PERIOD_LINE = re.compile(r"^\W*(?:as (?:of|at)|at|for the|years?|(?:three|six|nine|twelve) months|(?:fiscal|quarter)\b"
                          r"|december|june|march|september|(?:19|20)\d\d)[^.]{0,80}(?:19|20)\d\d\W*$", re.I)
 NOTE = re.compile(r"^(\(\d{1,2}\)|\([a-z]\)|\*{1,3}|\d{1,2}(?=\s))")
@@ -53,7 +56,7 @@ def clean_row(cells: list[str]) -> list[str]:
 
 
 def join_dollar_columns(columns: list[list[str]], rows: list[list[str]]):
-    """Return columns and rows with a column of lone "$" signs joined to the numbers beside it.
+    """Return columns and rows with a column of lone currency signs joined to the numbers beside it.
 
     It is done only when no row has a real value in both columns, so that two figures can never be merged.
     """
@@ -61,8 +64,8 @@ def join_dollar_columns(columns: list[list[str]], rows: list[list[str]]):
     c = 1
     while c < len(columns) - 1:
         pairs = [(row[c].strip(), row[c + 1].strip()) for row in rows]
-        lone = any(left in ("$", "£", "€") for left, _ in pairs)
-        clash = any(left not in ("", "$", "£", "€") and right for left, right in pairs)
+        lone = any(re.fullmatch(SIGN, left) for left, _ in pairs)
+        clash = any(left and not re.fullmatch(SIGN, left) and right for left, right in pairs)
         # Different headings mean different columns, even if one of them holds only signs.
         same = not columns[c] or not columns[c + 1] or columns[c] == columns[c + 1]
         if lone and not clash and same:
@@ -276,13 +279,13 @@ def _line_up(header: list[list[str]], body: list[list[str]]):
         """Return a row without empty cells, and with each bracket or "$" joined to its number."""
         cells = []
         for cell in (c for c in row[1:] if c):
-            if cells and (re.fullmatch(r"[)%\s]+", cell) or cells[-1] in ("$", "£", "€")):
+            if cells and (re.fullmatch(r"[)%\s]+", cell) or re.fullmatch(SIGN, cells[-1])):
                 cells[-1] += cell
             else:
                 cells.append(cell)
         return [row[0]] + cells
 
-    pieces = any(re.fullmatch(r"[$£€)%]+|\([\d,.]+", cell) for row in body for cell in row)
+    pieces = any(re.fullmatch(rf"(?:{SIGN}|[)%])+|\([\d,.]+", cell) for row in body for cell in row)
     if not pieces:  # already one value in each cell
         width = max(map(len, header + body), default=0)
         return [[row[c] for row in header if c < len(row) and row[c]] for c in range(width)], body, []

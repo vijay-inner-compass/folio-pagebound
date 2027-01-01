@@ -97,3 +97,12 @@ def test_a_row_that_does_not_fit_the_headings_is_reported_not_guessed():
     rows = [["", "2022", "", "2021", ""], ["Net loss", "(6,474", ")", "(12", ")"], ["Tax", "", "", "(5", ")"]]
     table = only_table(tables.from_pdfplumber(plumber_page(tables=[{"box": [0, 0, 9, 9], "rows": rows}]), 1))
     assert table["uncertain_rows"] == [1]
+
+
+def test_a_line_that_gives_crore_or_lakh_is_not_the_title():
+    """Catches a table whose title is lost, because "(₹ in crore)" stands between the two."""
+    for unit in ("(₹ in crore)", "(Rs. in lakhs)", "(₹ crore)"):
+        page = docling_document(("heading", "Made-up balances"), ("text", unit),
+                                ("table", [["", "2022"]], [["Cash", "1,500"]]))
+        found = tables.from_docling(page, 1)[-1]
+        assert found["title"] == "Made-up balances" and unit in found["title_lines"]

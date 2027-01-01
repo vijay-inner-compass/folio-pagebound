@@ -10,14 +10,14 @@ import re
 from collections import Counter
 
 from ..records.store import MISSING_NUMBER, MIXED_HEADING, NO_HEADING, TWO_AMOUNTS
-from .page_text import squash
+from .page_text import DOT_LEADERS, SIGN, squash
 
-AMOUNT = re.compile(r"[(-]?\s?[$£€]?\s?\(?\d[\d,]*(?:\.\d+)?\s?\)?")
-FIGURE = re.compile(r"[$£€%(]\s?\d|\d\s?%|\d,\d{3}|\d\.\d")  # a figure, not a page number or a list number
-RANGE = re.compile(r"\d\s*(?:-|–|—|to|/)\s*[$£€]?\s*\d")  # "10.01 - 15.00" is one entry, not two amounts
+AMOUNT = re.compile(rf"[(-]?\s?{SIGN}?\s?\(?\d[\d,]*(?:\.\d+)?\s?\)?")
+FIGURE = re.compile(rf"(?:{SIGN}|[%(])\s?\d|\d\s?%|\d,\d{{3}}|\d\.\d")  # a figure, not a page number or a list number
+RANGE = re.compile(rf"\d\s*(?:-|–|—|to|/)\s*{SIGN}?\s*\d")  # "10.01 - 15.00" is one entry, not two amounts
 TWO_YEARS = re.compile(r"\b(?:19|20)\d\d\s+(?:19|20)\d\d\b")
-AMOUNT_IN_HEADING = re.compile(r"[$£€]\s*\d|\d,\d{3}")
-SIGNED = re.compile(r"(?<![\w.,])(\(|-)?[$£€]?(-)?(\d[\d,]*(?:\.\d+)?)")
+AMOUNT_IN_HEADING = re.compile(rf"{SIGN}\s*\d|\d,\d{{3}}")
+SIGNED = re.compile(rf"(?<![\w.,])(\(|-)?{SIGN}?(-)?(\d[\d,]*(?:\.\d+)?)")
 # How far a word may be outside the table's area, in points. Parsers draw the edge slightly differently.
 EDGE = 1.0
 
@@ -26,10 +26,12 @@ def numbers(text: str) -> Counter:
     """Return every number in a text with its sign, and how often it appears.
 
     "(1,234)" and "-1,234" both become "-1234", so a loss never equals a profit with the same digits.
+    The same holds with any currency sign, as in "(₹1,234)" and "-Rs. 1,234".
     """
-    text = re.sub(r"[−–](?=[$£€]?\d)", "-", text)
-    text = re.sub(r"([($£€])\s+(?=[$£€(\d])", r"\1", text)  # parsers put spaces after a bracket or sign
-    text = text.replace("$(", "(").replace("£(", "(").replace("€(", "(")
+    text = DOT_LEADERS.sub(" ", text)  # dots that touch a bracket would hide it
+    text = re.sub(rf"[−–](?=(?:{SIGN}\s?)?\d)", "-", text)
+    text = re.sub(rf"(\(|{SIGN})\s+(?={SIGN}|[(\d])", r"\1", text)  # parsers put spaces after a bracket or sign
+    text = re.sub(rf"{SIGN}\(", " (", text)
     return Counter(("-" if opened or minus else "") + value.replace(",", "").rstrip(".")
                    for opened, minus, value in SIGNED.findall(text))
 
@@ -53,6 +55,7 @@ def _two_amounts(table: dict) -> bool:
             mark = re.search(r"\s*(\(\d{1,2}\))$", cell)
             if mark and mark.group(1) in notes and mark.start():
                 cell = cell[:mark.start()]  # the number of a note that the table really has
+            cell = re.sub(SIGN, " ", cell)  # the letters of "Rs" and "US$" do not make the cell a text
             if not re.search(r"[A-Za-z]", cell) and not RANGE.search(cell) and len(AMOUNT.findall(cell)) > 1:
                 return True
     return bool(table.get("uncertain_rows"))
@@ -69,8 +72,13 @@ def _mixed_heading(table: dict) -> bool:
 
 
 def _no_heading(table: dict) -> bool:
-    """Return True if a column of figures has no heading, or if the table states no period anywhere."""
-    from ..labels.facts import table_periods  # imported here, because labels also use this file
+    """Return True if a column of figures has no heading, or if the table states no clear period.
+
+    A short year such as "FY23" is not a clear period, and is flagged even if the table holds only small numbers.
+    """
+    from ..labels.facts import short_years, table_periods  # imported here, because labels also use this file
+    if short_years(table) and any(re.search(r"\d", cell) for row in table["rows"] for cell in row[1:]):
+        return True
     if not holds_figures(table):
         return False
     for c, parts in enumerate(table["columns"]):
@@ -112,7 +120,7 @@ def table_as_text(text: str) -> bool:
     is many figures among few words. Ordinary sentences with figures have many more words.
     """
     parts = text.split()
-    figures = [p for p in parts if re.fullmatch(r"[$£€(\-]*\d[\d,.]*[)%]*", p)]
+    figures = [p for p in parts if re.fullmatch(rf"(?:{SIGN}|[(\-])*\d[\d,.]*[)%]*", p)]
     return len(figures) >= 6 and len(figures) >= 0.4 * len(parts)
 
 

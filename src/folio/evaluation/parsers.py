@@ -1,5 +1,8 @@
 """Compare both parsers with values that Vijay wrote by hand before seeing any parser output.
 
+This code only tests the parsers. Folio never uses it when it reads a filing. It holds no expected values: those are
+only in data/expected/expected.toml, and never become facts, labels or passages.
+
 Covers FR-027 and FR-061, rule V, and plan section 2 (Parser comparison).
 Adapted from the reference project. Changed: reading order, footnotes, continuing tables and heading levels are
 compared too, and another page is proposed for testing each fix.
@@ -32,21 +35,14 @@ GUIDE = """# Expected values, written by hand from the PDF pages before seeing a
 
 
 def _form() -> str:
-    """Return the form. The values for Medallion 45 and Wheeler 69 were written earlier, in the decision journey."""
-    known = {("Medallion", "[45]"): [("Total interest income", '"Consumer Lending", "Home Improvement"', "44,703"),
-                                     ("Net income (loss) after taxes", '"Corporate and Other Investments"', "(11,137)"),
-                                     ("Total interest income", '"Recreation"', "139,145")],
-             ("Wheeler", "[69]"): [("JANAF", '"Initial Cost", "Land"', "8,267"),
-                                   ("CDR Total", '"Initial Cost", "Land"', "47,899"),
-                                   ("Totals", '"Initial Cost", "Land"', "91,938")]}
+    """Return a form that names the pages to check. Every answer is blank, for a person to fill in."""
     text = GUIDE
     for filing, pages in [("Medallion", "[28]"), ("Medallion", "[45]"), ("Wheeler", "[69]"), ("Incyte", "[42, 43]"),
                           ("Armadale", "[23, 24]"), ("Weis", "[4]")]:
         text += f'\n[[pages]]\nfiling = "{filing}"\npages = {pages}\nreading_order = []\nfootnotes = []\n'
         if "," in pages:
-            text += f'continues = "{"flagged" if filing == "Incyte" else ""}"\n'
-        for row, column, value in known.get((filing, pages), [("", "", "")] * 3):
-            text += f'\n  [[pages.cells]]\n  row = "{row}"\n  column = [{column}]\n  value = "{value}"\n'
+            text += 'continues = ""\n'
+        text += '\n  [[pages.cells]]\n  row = ""\n  column = []\n  value = ""\n' * 3
     for filing, pages in [("Medallion", "[28, 29]"), ("Armadale", "[32, 33]")]:
         text += f'\n[[headings]]\nfiling = "{filing}"\npages = {pages}\n'
         text += '\n  [[headings.items]]\n  text = ""\n  level = ""\n' * 4

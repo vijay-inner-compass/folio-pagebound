@@ -14,9 +14,10 @@ from folio.storage import embed, index
 
 def test_from_pdf_to_confirmed_records(pdf, tmp_path, pinecone):
     """Catches parts that pass their own tests but do not fit together."""
-    path = pdf("made-up.pdf", [["Made-up Widgets, Inc.", "For the fiscal year ended December 31, 2022"],
+    path = pdf("made-up.pdf", [["Made-up Widgets, Inc.", "(Exact name of registrant)", "For the fiscal year ended December 31, 2022"],
                                ["Made-up cash", "Item 2022 2021", "Cash 1,500 (40)"]])
-    parsed = {1: docling_document(("heading", "Made-up Widgets, Inc."), ("text", "For the fiscal year ended December 31, 2022")),
+    parsed = {1: docling_document(("heading", "Made-up Widgets, Inc."), ("text", "(Exact name of registrant)"),
+                                 ("text", "For the fiscal year ended December 31, 2022")),
               2: docling_document(("heading", "Made-up cash"), ("table", [["Item", "2022", "2021"]], [["Cash", "1,500", "(40)"]]))}
     records, rules = Records(tmp_path / "records.sqlite"), settings.load()
     folder, identity, version = tmp_path / "live", file_id(path), settings.version(rules)

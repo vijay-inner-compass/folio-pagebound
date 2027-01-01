@@ -109,8 +109,8 @@ himself, and shares only totals, scores by question ID and causes of a miss.
 3. **Sort** it by content into a type, based on its document form. Unknown type, or not in English: send to a
    person with the reason.
 4. **Parse** with Docling, test every table for doubt, and use pdfplumber where needed.
-5. **Chunk** and **label** using the approved settings for that type. If no company is found, send to review with the
-   reason. Nothing is uploaded, because every result must name its company (rule II).
+5. **Chunk** and **label** using the approved settings for that type. If no company is found, or it is not
+   certain (section 4), send to review with the reason. Nothing is uploaded, because every result must name its company (rule II).
 6. **Embed**, reusing saved embeddings.
 7. **Upload**, then confirm every record by its ID.
 8. **Finish**: mark as succeeded only when sent equals confirmed. Then remove records from the old settings.
@@ -181,10 +181,13 @@ default, so the plan sets it to return an error instead.
 - Fixed rules write the labels: company, period, section path, table title, units, and scope when stated. No AI
   model is used.
 - Labels are embedded with the text, and also stored separately and marked as added.
+- **Company**: taken only from the line "Exact name of registrant". If that line is missing, or if the headings name
+  another company as often or more often, the filing needs review.
 - **Periods**: two separate facts are kept, the filing's year and the periods of each table.
   - A table's label uses the periods in its own headings or title. A table is never labelled with only the filing's year.
   - Text keeps the filing's year, worded as "Filing year", so that it is not read as the period of every figure in it.
   - If a table's period is not found, the table is flagged (FR-011). The filing's year is not used in its place.
+  - A short year such as "FY23" is "not stated" and the table is flagged. It is never turned into 2023.
 - **Units** (FR-065): the label lists every unit found.
   - Each row or column keeps its own unit, taken from its heading, its row name or the signs in its cells, such as %
     or $.
@@ -194,9 +197,12 @@ default, so the plan sets it to return an error instead.
   - **Real conflict**: two units claim the same figure, such as a row that says % under a column that says thousands,
     or a title and the sentence before it that disagree. Always flagged. If the title and the sentence disagree, the
     title's unit is shown with the flag. In any other conflict the unit is shown as "not stated".
+  - Crore and lakh are units of their own. Beside thousands, millions or billions for the same figures, they are a real
+    conflict. They are never converted.
   - An unclear unit is "not stated".
 - **Scope** (FR-066): Consolidated or Company is added to the searched label when the filing states it for that
   statement or section. Otherwise it is stored as "not stated", left out of the searched text, and not guessed.
+  "Group" is never shown as Company. If both are named, the scope is "not stated".
 - An even-sized chunk can touch more than one table or statement. Its label lists each unit and scope found.
 - Currency and filing date are stored and shown as found, or "not stated". They are not embedded.
 
