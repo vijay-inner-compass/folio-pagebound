@@ -333,6 +333,8 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
   with what it receives. Typed questions are sent to the approved embedding service so that search can work.
 - **FR-044**: Folio MUST run on one computer and MUST NOT be open to the network.
 - **FR-045**: The operating guide MUST explain how a key's owner replaces it after a leak.
+- **FR-063**: When an outside service fails, refuses a key or reaches its limit, Folio MUST show a plain message
+  saying what failed and what the user can do next. It MUST NOT show the key.
 
 **AI governance**
 
@@ -369,6 +371,9 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 **Optional**
 
 - **FR-053**: Folio MAY provide one simple page showing searches, runs, flags and failures.
+- **FR-064**: Before a typed question is sent to an outside service, Folio MAY mask email addresses and phone
+  numbers in it. If it does, it MUST tell the user and save only the masked version in the search history, in
+  place of the question typed (FR-021).
 
 ### Key Entities
 
@@ -436,6 +441,10 @@ company, file name and physical page are correct.
 - The 10 PDFs and the 30 golden questions are supplied by the client and kept outside the repository.
 - Pinecone is the only service the constitution currently approves to receive filing text. Another service
   needs a constitution change first.
+- We assume the golden answers are correct. If one is wrong, a good result is scored as a miss.
+- We assume the service allowance covers all planned experiments. If not, we run fewer experiments and say so.
+- We assume the supplied filings are published documents with no confidential content. If not, they must not be
+  sent to an outside service.
 
 **Known limits**
 
@@ -443,6 +452,8 @@ company, file name and physical page are correct.
   and its results carry a warning.
 - After a filing is processed with new settings, an earlier search may not show the same results.
 - After a failed update with new settings, an analyst may see the same passage twice until the retry.
+- Names and other personal details in typed questions are not detected. Filing text is not masked, because the
+  source never changes.
 
 **Interpretation**
 
