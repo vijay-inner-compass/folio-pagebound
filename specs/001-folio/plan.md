@@ -1,0 +1,400 @@
+# Implementation Plan: Folio, searchable evidence from company filings
+
+**Branch**: `002-plan` | **Date**: 2027-01-01 | **Spec**: [spec.md](./spec.md)
+
+**Status**: Approved by Vijay Kulkarni on 2027-01-01. All 21 plan questions are answered. Tasks come next. No code
+until he has reviewed the tasks and given the go-ahead.
+
+## Summary
+
+Folio reads company PDFs, splits them into passages, adds labels, and stores them so that an analyst can search
+and open the exact page. One workflow handles new files, reruns and retries. Four experiments on the same filings
+and questions decide which chunking method becomes the default.
+
+The brief contains no contradiction with the constitution or the spec. Where it is narrower than the spec, the
+spec is followed:
+
+| Brief | Spec | Plan follows |
+|---|---|---|
+| The fallback is used when a Docling table is doubtful | FR-060: also when the default parser fails | Both cases |
+| Near-tie: choose the simpler method | Rule V: the simpler and more reliable one that meets the evidence rules | The full rule |
+| Labels: company, period, section path, table title, unit | FR-015 also shows currency, scope and filing date | Currency and filing date are stored and shown, but not embedded. Scope is embedded when the filing states it (FR-066) |
+
+## Technical Context
+
+**Language/Version**: Python 3.12, one computer (Windows 11)
+
+**Primary Dependencies**: Docling (default parser), pdfplumber (fallback parser and independent page text),
+Pinecone (embedding and search), Streamlit (local page on this computer only)
+
+**Storage**: Pinecone index `folio-pagebound`, one namespace per experiment and one called `live`. SQLite on this
+computer holds original text, labels, runs, flags and saved embeddings. Search history is kept in a separate file.
+
+**Testing**: Offline tests with made-up filings and a stand-in for Pinecone, using pytest
+
+**Target Platform**: The same computer. Nothing listens on the network.
+
+**Project Type**: Command-line workflow, plus a local page for Operations, analysts and reviewers
+
+**Performance Goals**: A filing added by 6 pm is ready before the next morning call. Time is measured per filing.
+
+**Constraints**: 5 million embedding tokens a month; 2,048 tokens per input; no key, PDF, question file or golden
+data in the repository
+
+**Scale/Scope**: English filings only: 10 supplied, later additions by Operations, 30 questions, 4 experiments
+
+## Constitution Check
+
+*Checked before research and again after design, against constitution v1.2.0. All 11 rules were
+rechecked on 2027-01-01 after the changes for units, scope and PDF upload (FR-065 to FR-072).*
+
+| Rule | How the plan meets it | Result |
+|---|---|---|
+| I. Evidence stays whole | A table stays in one chunk with its headings, periods, units and footnotes. Split parts repeat them. Each row or column keeps its own unit, and a stated scope is in the searched label. Passages are marked "table" or "commentary", so a reason is never taken from a table. | Pass. Even-sized can be chosen only if no scored table loses its headings (Q7). |
+| II. Every result leads to a page | Every passage stores all its physical pages, including heading and footnote pages. | Pass |
+| III. The source never changes | Original text is stored untouched. Labels, repeated headings and moved footnotes are marked as added. | Pass |
+| IV. Flag, never guess | Doubt checks run on every table. Headings are carried forward only under the Q3 rule. Unclear heading levels are recorded, not guessed. Real unit conflicts are always flagged. An unclear unit or scope is "not stated". | Pass |
+| V. Fair choices | Same filings, questions, model and search settings. [Scoring rules](./contracts/scoring-rules.md) approved on 2027-01-01, before any experiment, including the rules for wrong scope and a figure's own unit. Near-tie rule applied in full. | Pass |
+| VI. Safe to rerun | Stable IDs, confirmation of every record, and safe retry. The page starts the same workflow as the command, and only one run is in progress at a time. An upload never overwrites a file. | Pass |
+| VII. Operations can run it alone | One workflow, started by one command or on the local page, and an operating guide. Analysts search on the same page, without code. | Pass |
+| VIII. Stay inside the pilot | No chatbot, generated answers, filters, hybrid search, reranking or images. Docling's OCR is on by default and is turned off. PDF upload is a way to add filings, which is in scope. No logins, roles or server hosting. | Pass |
+| IX. Keys and client material stay private | Keys come from the environment. Folio sends filing text only to Pinecone, and Docling runs on this computer. Uploaded files stay on this computer, outside the repository. AI coding assistants may read only the 10 supplied filings and output made from them, during development. | Pass |
+| X. Every important action leaves a record | Runs, model calls, flags and uploads are recorded with IDs and counts. Refused uploads are recorded too. Search history is separate. | Pass |
+| XI. Tests catch silent failures | The ten FR-058 tests, plus tests for heading levels, scoring, footnotes, split tables, several units in one table, scope and uploads. All run offline. | Pass |
+
+No rule is broken, so there is nothing to justify under Complexity Tracking.
+
+**Rule IX, rechecked against v1.2.0.** What AI coding assistants may and may not read:
+
+| Material | May assistants read it? |
+|---|---|
+| The 10 supplied filings, and parsed pages, tables and passages made from them | Yes, during development only |
+| Golden dataset, question files and marked evidence | No |
+| Experiment output that contains a question, golden answer or marked evidence | No. They may see only what Vijay shares: totals, scores by question ID and causes of a miss |
+| Filings added later, including the unseen one for the demo | No |
+| Keys, and search history with typed questions | No |
+
+So a person checks and marks the evidence, reviews the 5 unanswerable questions and records the cause of each
+incomplete answer. Scoring code is built and tested with made-up questions.
+
+**Before this approval**, AI assistants had already read filing pages, and an assistant had read the golden dataset
+while building the reference project. Version 1.2.0 does not cover that earlier use. It is disclosed in the README
+and listed in section 10.
+
+**Breach after the approval.** After v1.2.0 was approved, an AI assistant searched the golden dataset by script and
+opened part of the reference project's marked evidence. This broke rule IX, and was stopped. The "Pass" above is for
+the design from here on. It does not cover this breach, which is listed in section 10.
+
+**Blocking.** The golden dataset is kept in `data/golden/`, question files in `data/questions/` and marked evidence in
+`data/evidence/`. Git ignores all three. `.claude/settings.json` denies Claude Code's file tools access to them, and to
+the reference project's `Questions` folder. In its `Reference` folder, only `src`, `tests` and `config` stay readable,
+for code reuse. Everything else there is denied, including `experiments` (which holds its marked evidence), `reports`,
+`specs` and `artifacts`. The setting does not stop:
+
+- a script that opens the files itself
+- other AI tools
+- Claude Code sessions opened in another project
+
+So AI assistants MUST NOT run a script that opens these folders. Vijay runs the experiments and the scoring program
+himself, and shares only totals, scores by question ID and causes of a miss.
+
+## Design
+
+### 1. Workflow for one filing
+
+1. **Identify** the file by its content. Same content and same settings version: skip.
+2. **Check** that it opens, has no password, and has text on at least half its pages. Otherwise send to review.
+3. **Sort** it by content into a type, based on its document form. Unknown type, or not in English: send to a
+   person with the reason.
+4. **Parse** with Docling, test every table for doubt, and use pdfplumber where needed.
+5. **Chunk** and **label** using the approved settings for that type.
+6. **Embed**, reusing saved embeddings.
+7. **Upload**, then confirm every record by its ID.
+8. **Finish**: mark as succeeded only when sent equals confirmed. Then remove records from the old settings.
+
+Steps 4 to 7 can fail. The file then shows as failed with the reason, and a retry starts safely.
+
+### 2. Parsing
+
+- **Docling** is the default. OCR is off. It uses layout and table-structure models on this computer; these are
+  listed in the AI model list. They are downloaded once, and no filing text leaves the computer.
+- **pdfplumber** is the fallback when Docling fails or a table is doubtful. The parser used is recorded. The flag
+  stays, even if the fallback reads the table.
+- **Doubt checks** (FR-011): two or more amounts in one cell; a heading that mixes years or amounts; a number on
+  the page missing from the extracted table; missing column headings or period. The third check compares the
+  table with page text read separately by pdfplumber, including brackets and minus signs.
+- **Tables that continue**: headings and units are carried forward only when the second part is on the next
+  page, has the same number of columns, and has a repeated title or a "continued" mark. Every page is listed.
+  Otherwise the table is flagged. Incyte 42-43 has neither mark, so its expected result is a flag.
+- **Heading levels**: Docling gives main headings and sub-headings the same level. A separate rule finds the level
+  from numbering, position and font in the PDF. If the level is unclear, that is recorded and not guessed. Vijay
+  writes this rule. It is tested on Medallion 28-29 and Armadale 32-33.
+
+**Parser comparison**, both parsers on the same pages:
+
+| Filing | Pages |
+|---|---|
+| Medallion | 28, 45 |
+| Wheeler | 69 |
+| Incyte | 42-43 |
+| Armadale | 23-24 |
+| Weis | 4 |
+
+Each page is checked for reading order, nested headings, tables, tables that continue and footnotes. Vijay writes
+the expected values by hand first. Values for Medallion 45 and Wheeler 69 are already in
+[the decision journey](../../Docs/decision-journey.md); **Medallion 28, Incyte 42-43, Armadale 23-24
+and Weis 4 are still needed**. Vijay also writes the expected heading levels for Medallion 28-29 and Armadale 32-33
+by hand first. At least two failures are shown beside the original page outside the repository, and
+each fix is tested on a different page that Engineering proposes and Vijay approves.
+
+### 3. Chunking
+
+| | Even-sized | Structure-aware | Parent-child |
+|---|---|---|---|
+| New chunk starts | At 512 tokens, with 64 overlap | At each sub-heading | At each paragraph or table |
+| Pieces under 50 tokens | Not applicable | Joined only under the same main heading | Not joined |
+| Tables | May be cut | One table, one chunk | One table, one child |
+| Searched | Chunk | Chunk | Child |
+| Shown | Chunk | Chunk | The child's sub-section |
+
+In structure-aware and parent-child:
+
+- Paragraphs and tables in one section are separate chunks with the same section label.
+- A text section over the token limit is split between paragraphs. Every part repeats the label and keeps the same
+  parent. A single paragraph over the limit is split between sentences, with the same label and parent.
+- A heading with an unclear level starts a new chunk. The section path shows "level unclear", and nothing is joined
+  across it.
+- A table too big for the model is split by rows. Every part repeats the title, headings, periods and units, and
+  keeps the table ID and pages.
+- Footnote text goes in the table's chunk, below the table. Metadata holds only `has_footnotes` and the page. A
+  split part carries the footnotes its rows use, or all of them if that is unclear.
+
+Every experiment records chunk count, sizes, overlap and any cut-off text. Pinecone cuts long input silently by
+default, so the plan sets it to return an error instead.
+
+### 4. Labels and units
+
+- Fixed rules write the labels: company, period, section path, table title, units, and scope when stated. No AI
+  model is used.
+- Labels are embedded with the text, and also stored separately and marked as added.
+- **Units** (FR-065): the label lists every unit found.
+  - Each row or column keeps its own unit, taken from its heading, its row name or the signs in its cells, such as %
+    or $.
+  - A figure with no unit of its own takes the table's main unit, from the title or the sentence just before. The main
+    unit is never applied to a row or column that shows a different one.
+  - "$" and "in thousands" belong together. One is the currency and the other the scale, so they are not a conflict.
+  - **Real conflict**: two units claim the same figure, such as a row that says % under a column that says thousands,
+    or a title and the sentence before it that disagree. Always flagged. If the title and the sentence disagree, the
+    title's unit is shown with the flag. In any other conflict the unit is shown as "not stated".
+  - An unclear unit is "not stated".
+- **Scope** (FR-066): Consolidated or Company is added to the searched label when the filing states it for that
+  statement or section. Otherwise it is stored as "not stated", left out of the searched text, and not guessed.
+- An even-sized chunk can touch more than one table or statement. Its label lists each unit and scope found.
+- Currency and filing date are stored and shown as found, or "not stated". They are not embedded.
+
+### 5. Embedding and Pinecone
+
+- **Model**: `llama-text-embed-v2`, hosted by Pinecone, in every experiment. Approved by Vijay Kulkarni on
+  2027-01-01 because it fits the largest table by estimate, keeps filings inside Pinecone, and worked on all 10
+  filings in the reference project. It has not been compared with other models.
+- **Saved embeddings** are keyed by model, settings and exact text. Structure-aware and parent-child use the same
+  table chunks, so those are embedded once.
+- **Token control**: 500,000 tokens per run until E1 is measured, then set again. E1 may need several runs. Each run
+  continues from the saved embeddings, so nothing is embedded twice. A filing cut off by the limit is not marked
+  complete, and E1 is scored only when every filing is complete. The report gives the total tokens and time for
+  E1 across all its runs. The limit is then set again. Tokens are estimated cautiously
+  before sending, kept below 2,048 per input, and checked against Pinecone's reported use.
+- **Record IDs** come from the file's content, settings version and position in the filing. Uploading again
+  overwrites the same records and adds none.
+- **Confirmation** reads records back by ID. A total count is not enough, and new records can take a moment to
+  appear.
+- **Settings version** changes whenever a rule that affects passages changes, including the code for that rule.
+- **Warnings and flags** are looked up on this computer at search time, so they are always current.
+
+### 6. Experiments
+
+| Set | Chunking | Labels embedded | Compared with | Shows |
+|---|---|---|---|---|
+| E1 | Even-sized | No | - | Baseline |
+| E2 | Even-sized | Yes | E1 | Effect of labels |
+| E3 | Structure-aware | Yes | E2 | Effect of structure |
+| E4 | Parent-child | Yes | E2, E3 | Effect of searching small and showing more |
+
+- Same filings, questions, model and search settings. Plain similarity, top three, no filters, hybrid search or
+  reranking.
+- Parent-child fetches the three closest children and shows their sub-sections in that order. If two share a
+  sub-section, nothing extra is fetched, but it is counted.
+- Parent-child has an official score on the sub-section shown, and a second score on the child alone.
+- A quick check on five questions comes first. Then all 30 are run in every experiment: 25 scored by program, 5
+  reviewed by hand. Vijay runs these himself, because the programs open the question files and marked evidence.
+- Reported: evidence completeness, Hit Rate@3, source-page accuracy, misleading matches, processing time, tokens,
+  the cause of every incomplete answer, and rejected options.
+- Reports and tests in the repository MUST NOT show golden answers, or figures listed by question ID. A report may
+  give a question's ID with its score and the cause of a miss. Full details stay in `data/`.
+- Target: complete evidence for at least 18 of 25 (SC-002).
+
+**Vijay's prediction, written before any results:**
+
+> Parent-child first, structure-aware second, even-sized last. A small piece covers one topic, so it should match a
+> question more closely. I may be wrong: the top two methods use the same table chunks, so parent-child can only win
+> on paragraph questions, and two children from one section can use up two of the three places.
+
+*Planning note, not part of the prediction:* under the official score, parent-child can also win on table
+questions. It shows the whole sub-section, so text around the table may complete the evidence. The child-only score
+will show how much of any lead comes from that.
+
+### 7. Local page
+
+One page with three areas: **Add filings**, **Search**, and **Status and flags**. It is clean and consistent, and uses
+plain wording. It is built after the command workflow works.
+
+**Add filings** (FR-067 to FR-072)
+
+1. Operations chooses one or more PDFs and presses Process.
+2. Folio checks each file's content, not only its name, and its size, up to 50 MB (Q21). A refused file is not saved. It shows as
+   failed with the reason, and its name, time and reason are recorded.
+3. The file name is cleaned: no folder parts, and no characters or names that Windows does not allow. If the name is
+   taken, a number is added. The original name is recorded.
+4. The file is saved to the intake folder, outside the repository. It gets its final name only when it is fully saved,
+   so a run never picks up half a file.
+5. The page starts the same workflow as `folio run`, as a separate process. Closing the page does not stop it. Like the
+   command, it also processes other waiting files and retries failed ones.
+6. Progress and results are read from the run records, so the page and the command show the same thing.
+
+Only one run is in progress at a time. A second start is refused with a plain message. If a run stops unexpectedly, the
+file shows as failed and can be retried.
+
+A PDF that is corrupted or password-protected is saved and then goes to review, as with the command (FR-004).
+
+**Status and flags** shows runs, failures and flags, and a flagged item beside its original page.
+
+**Search.** Each search shows three passages, the standard notice, known weaknesses, and everything in the
+[result contract](./contracts/search-result.md). A reviewer can trace a result to its original text, labels, page
+and settings version, and open the PDF, but cannot change anything. Only an approved setup is offered to analysts,
+from the `live` namespace.
+
+The page accepts connections from this computer only, and its usage reporting is turned off. It has no logins, roles,
+server hosting or chatbot. These are out of scope for the pilot.
+
+### 8. When an outside service fails
+
+Folio says what failed and what to do next, for a service failure, a refused key and a reached limit. Messages and
+logs never include the key. An unfinished filing shows as failed and can be retried.
+
+### 9. Reused code and AI assistance
+
+- Tested code from Vijay's reference project is reused where it fits. Each reused part must meet this spec and have
+  its own tests here. Results and settings from that project are not reused as evidence.
+- Some tests in the reference project contain real figures from the filings. Those figures MUST NOT be copied. Tests
+  here use made-up ones.
+- Nothing that was tuned on the 30 questions is reused, such as search or scoring settings. The evaluation report
+  MUST say this, and say that:
+  - an AI assistant read the golden dataset during the reference project
+  - after v1.2.0 was approved, an AI assistant searched the golden dataset by script and opened part of the reference
+    project's marked evidence, which broke rule IX and was stopped
+- Vijay writes the heading rule himself.
+- The README MUST state:
+  - which parts were reused from the reference project
+  - that AI coding assistants were used in development
+  - that AI assistants read filing pages before the approval in constitution v1.2.0
+  - that an assistant also read the golden dataset while building the reference project
+  - the rule IX breach after v1.2.0 was approved
+
+### 10. Limits to confirm with the client
+
+Client confirmation of US storage and AI assistants is needed before any real client use. It does not block the
+pilot.
+
+| Limit | Status |
+|---|---|
+| Filing text and typed questions are stored or processed by Pinecone in the United States | Accepted by Vijay for this pilot on 2027-01-01. Client confirmation needed before any real client use |
+| AI coding assistants were used in development and may read filing pages | Allowed for the 10 supplied public filings by rule IX (v1.2.0). Client confirmation needed before any real client use |
+| AI assistants read filing pages before the approval in v1.2.0 | Disclosed in the README. To be told to the client |
+| An AI assistant read the golden dataset while building the reference project | Disclosed in the README and in the evaluation report. Nothing tuned on the 30 questions is reused. Some influence may remain, so scores may look better than on new questions |
+| After v1.2.0 was approved, an AI assistant searched the golden dataset by script and opened part of the reference project's marked evidence | This broke rule IX, and was stopped. Disclosed in the README and in the evaluation report. To be told to the client. Access is now denied in `.claude/settings.json`, within the limits given under the Constitution Check |
+| The blocking setting does not stop scripts, other AI tools, or Claude Code sessions opened in another project | Accepted by Vijay on 2027-01-01, with no extra check. AI assistants must not run a script that opens the blocked folders. Vijay runs the experiments and the scoring program himself |
+| The filings are public but include names of directors and officers | Stored in Pinecone in the US for this pilot only, and deleted after assessment. Vijay approves the deletion (FR-040) and it is recorded (FR-057). A real client needs a privacy review first |
+| The local page has no login, so anyone who can use this computer can add filings and search | Known limit of the pilot. Logins and roles are out of scope |
+| English filings only | Other languages need approval (rule VIII) |
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/001-folio/
+├── spec.md
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── contracts/
+│   ├── operations-workflow.md
+│   ├── search-result.md
+│   └── scoring-rules.md
+└── checklists/requirements.md
+```
+
+### Source Code (repository root, proposed)
+
+```text
+config/            # Settings and recognition rules for each filing type, in one versioned place (FR-059)
+src/folio/
+├── intake/        # Identify, check and sort filings
+├── parsing/       # Docling, pdfplumber, doubt checks
+├── chunking/      # Three methods
+├── labels/        # Labels and units
+├── storage/       # Embeddings, Pinecone, confirmation
+├── search/        # Search, results, history
+├── page/          # Local page: add filings, search, status and flags
+├── records/       # Runs, model calls, flags, uploads
+└── evaluation/    # Experiments and scoring
+tests/             # Offline tests with made-up filings
+Docs/              # Reports, AI model list, operating guide, decision memo
+data/, artifacts/  # Filings, questions, marked evidence, page images and records. Never committed
+```
+
+**Structure Decision**: one Python project, because one computer and one workflow need nothing more.
+
+## Order of work
+
+Each step ends with something Vijay can check. Tasks come later, from `/speckit-tasks`.
+
+1. Write the expected values. The plan was approved on 2027-01-01.
+2. Parser comparison, heading rule and parser choice.
+3. Workflow for one filing, with reruns, retries and the ten tests.
+4. On 2 January 2027, Vijay checks the golden dataset against the filings by hand, and marks the
+   exact evidence text, pages, periods, units and stated scope. It is kept in `data/evidence/`, which Git ignores.
+   Any golden answer in doubt is recorded. This must finish before E1.
+5. Vijay runs E1, in several runs if needed, and reports its total tokens and time.
+6. Vijay runs and scores E2, E3 and E4. Compare the results and choose a default.
+7. Approval, live setup, local page (upload, search, status and flags), operating guide, reports and demo. Upload is
+   built only after the command workflow in step 3 works.
+
+## Decisions on the plan questions
+
+Answered by Vijay Kulkarni on 2027-01-01.
+
+| # | Question | Decision |
+|---|---|---|
+| Q1 | How analysts search | A page on this computer only |
+| Q2 | Sorting filings into types | By document form, such as annual or quarterly report |
+| Q3 | Clear link between two parts of a table | Next page, same number of columns, and a repeated title or a "continued" mark. Otherwise flag |
+| Q4 | Sizes | 512 tokens, 64 overlap. Under 50 tokens is "very small" |
+| Q5 | Token limit per run | 500,000 until E1 is measured, then set again. E1 may take several runs, each continuing from the saved embeddings |
+| Q6 | Version of a doubtful table that analysts see | The fallback's, flagged, with Docling's kept for review. Docling's if the fallback fails or is also doubtful |
+| Q7 | Can even-sized be chosen? | Yes, if no scored table loses its headings |
+| Q8 | Live search | A new "live" namespace, reusing saved embeddings |
+| Q9 | Pages that test parsing fixes | Engineering proposes, Vijay approves |
+| Q10 | Supporting tools | SQLite, pytest and Streamlit |
+| Q11 | Optional activity page and masking | Left out until the required work is done. Runs, flags and failures are now on the required local page, so only the list of searches and masking stay optional |
+| Q12 | Counting tokens before sending | A cautious estimate, checked against Pinecone's reported use |
+| Q13 | Golden dataset | It has source pages and a summary of the evidence, not exact text. Vijay checks and marks the evidence by hand on 2 January 2027, before E1 |
+| Q14 | May AI coding assistants read filing pages? | Yes, within rule IX (v1.2.0): the 10 supplied filings and output made from them, during development only |
+| Q15 | One paragraph over the token limit | Split between sentences, with the same label and parent |
+| Q16 | Heading with an unclear level | Start a new chunk, show "level unclear", and never join across it |
+| Q17 | Pages that test the heading rule | Medallion 28-29 and Armadale 32-33. Vijay writes the expected heading levels by hand |
+| Q18 | Several units in one table | The label lists every unit. Each row or column keeps its own. Flag only a real conflict. Unclear is "not stated" |
+| Q19 | Scope in the searched label | Yes, when the filing states Consolidated or Company. Otherwise "not stated", left out of the searched text |
+| Q20 | Adding filings on the local page | Yes, by PDF upload that starts the same workflow. Built after the command workflow works. No logins, roles, server hosting or chatbot |
+| Q21 | Size limit for one uploaded PDF | 50 MB. The largest supplied filing is 1.6 MB |

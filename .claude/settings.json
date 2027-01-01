@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(/data/evidence/**)",
+      "Read(/data/golden/**)",
+      "Read(/data/questions/**)",
+      "Read(//c/GitHub/Project-folio/Questions/**)",
+      "Read(//c/GitHub/Project-folio/Reference/experiments/**)",
+      "Read(//c/GitHub/Project-folio/Reference/reports/**)",
+      "Read(//c/GitHub/Project-folio/Reference/specs/**)",
+      "Read(//c/GitHub/Project-folio/Reference/artifacts/**)",
+      "Read(//c/GitHub/Project-folio/Reference/inbox/**)",
+      "Read(//c/GitHub/Project-folio/Reference/.specify/**)",
+      "Read(//c/GitHub/Project-folio/Reference/.venv/**)",
+      "Read(//c/GitHub/Project-folio/Reference/README.md)",
+      "Read(//c/GitHub/Project-folio/Reference/REVIEW_LATER.md)",
+      "Read(//c/GitHub/Project-folio/Reference/pyproject.toml)",
+      "Edit(/data/evidence/**)",
+      "Edit(/data/golden/**)",
+      "Edit(/data/questions/**)",
+      "Edit(//c/GitHub/Project-folio/Questions/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/experiments/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/reports/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/specs/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/artifacts/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/inbox/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/.specify/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/.venv/**)",
+      "Edit(//c/GitHub/Project-folio/Reference/README.md)",
+      "Edit(//c/GitHub/Project-folio/Reference/REVIEW_LATER.md)",
+      "Edit(//c/GitHub/Project-folio/Reference/pyproject.toml)"
+    ]
+  }
+}
