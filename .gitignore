@@ -9,3 +9,9 @@
 __pycache__/
 artifacts/
 *.sqlite
+# Build and test leftovers
+*.egg-info/
+*.pyc
+.pytest_cache/
+.env.*
+*.part

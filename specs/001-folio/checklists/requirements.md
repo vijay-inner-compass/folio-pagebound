@@ -38,3 +38,4 @@
   constraints, not design choices made in this spec.
 - Rechecked 2027-01-01 after adding FR-065 to FR-072 and SC-014 to SC-017: all items still pass. The size limit in
   FR-069 is set in the plan: 50 MB (Q21).
+- Rechecked 2027-01-01 after adding FR-073 and SC-018: all items still pass.

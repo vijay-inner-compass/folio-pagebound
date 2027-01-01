@@ -50,7 +50,10 @@ Filings are in English only.
 - **Rationale**: OCR is on by default, and rule VIII requires approval for it. Local models keep filings on this
   computer and let it run without the internet.
 - **Also**: the table model can use the PDF's own text for cell contents. Use that setting, so that figures come
-  from the filing and not from a model. Confirm the option names in the installed version.
+  from the filing and not from a model. Confirmed in version 2.159.2: `do_ocr` is off, and
+  `table_structure_options.do_cell_matching` is on.
+- **Checked on 2027-01-01**: with the models on this computer and every outside connection blocked, Docling read a
+  made-up PDF page. It read a small table without lines as plain text, so Folio now flags such a page.
 - Source: [pipeline options](https://docling-project.github.io/docling/reference/pipeline_options),
   [advanced options](https://docling-project.github.io/docling/usage/advanced_options)
 
@@ -59,6 +62,8 @@ Filings are in English only.
 - **Rationale**: Docling gives main headings and sub-headings the same level, as Vijay found. The section path,
   structure-aware chunks and parent sub-sections all depend on the level.
 - **If unclear**: recorded, never guessed.
+- **Found later**: Docling 2.159.2 has its own option for heading levels, from bookmarks, numbering and font. It is off
+  by default and stays off, because the plan says that Vijay writes this rule.
 
 ### Independent number check
 - **Decision**: compare each Docling table with page text read by pdfplumber.
@@ -78,8 +83,8 @@ Filings are in English only.
 | Model | Purpose | Runs | Receives |
 |---|---|---|---|
 | `llama-text-embed-v2` | Turns passages and questions into numbers for search | Pinecone | Passage text, labels, typed questions |
-| Docling layout model | Finds headings, paragraphs and tables | This computer | PDF pages |
-| Docling table model | Finds table rows and columns | This computer | PDF pages |
+| Docling layout model, `docling-layout-heron` | Finds headings, paragraphs and tables | This computer | PDF pages |
+| Docling table model, `docling-tableformer` v2.3.0, from `docling-models` | Finds table rows and columns | This computer | PDF pages |
 
 AI coding assistants are used in development, not by Folio. Under rule IX (v1.2.0) they may read the
 10 supplied public filings, and output made from them, during development only. They must not read the golden

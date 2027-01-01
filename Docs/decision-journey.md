@@ -286,3 +286,46 @@ Points 13 and 14 also changed the [scoring rules](../specs/001-folio/contracts/s
 - Whether another embedding model would do better
 
 Building and the experiments should answer most of these. The last one stays open, because this pilot does not compare models.
+
+## 11. Mistakes and gaps, and who caught them
+
+AI assistants helped to write the rules, the plan and the code. One helped with planning in chat, and another worked in the code editor. Both made mistakes, and so did our documents. This section lists the ones that mattered most up to 1 January 2027. It is not a complete list.
+
+### Found in the documents, before any code was written
+
+| # | What went wrong | Who or what caught it | What could have happened | What we changed |
+|---|---|---|---|---|
+| 1 | The spec was called finished while some client requirements were missing | A check against the client's engagement pack | Less delivered than the client asked for | Added FR-059 to FR-062 |
+| 2 | The approval rule would have stopped us from scoring our own experiments | A review by the second assistant | No setup could ever be approved | FR-049 now allows scoring before approval |
+| 3 | The use of AI assistants was recorded as a limit, but rule IX needs approval first | The second assistant, by checking rule IX | A broken rule that looked approved | Amended the constitution to v1.2.0 |
+| 4 | The plan kept one unit for each table | Writing down why each test page was chosen | A per-share figure shown in thousands | Each row or column keeps its own unit (FR-065) |
+| 5 | The plan did not say which period a label shows | A comparison with the earlier reference build | A 2021 table labelled 2022, which is the client's original problem | A table's label uses its own periods |
+| 6 | Some checks had no test, and some model calls had no record | The consistency check of spec, plan and tasks | Silent failures, and gaps in the audit | Added the tests and the records to the tasks |
+
+### Found in the code, before any filing was uploaded
+
+| # | What went wrong | Who or what caught it | What could have happened | What we changed |
+|---|---|---|---|---|
+| 7 | We expected most unfamiliar filings to end safely. Several gave a wrong fact with no warning | Vijay asked what happens with other values. Tests then proved it | "In crore" read as millions, which is ten times too small | New rules for company, year, unit, scope and currency, with tests |
+| 8 | A loss written as (₹1,234) was read as a profit | The same tests | A loss reported as a profit | Brackets and minus signs are kept with any currency sign |
+| 9 | The new company rule was worded too strictly | A check on the real filings | Good filings sent to review for no reason | The rule was corrected. It accepts 8 of the 10 filings. The other 2, BCB and Incyte, need a person to confirm the company |
+
+### These really happened
+
+| # | What went wrong | Who or what caught it | Effect | What we changed |
+|---|---|---|---|---|
+| 10 | Notes in the reference project could reveal test answers, and that repository was public for about three days | Vijay asked whether a public repository was safe | The notes could be read by anyone. We do not know whether anyone read them | The repository is private. Marked evidence stays out of Git |
+| 11 | An assistant searched the golden dataset and opened marked evidence after this was forbidden | The assistant reported it when it reviewed its own steps | Rule IX was broken | Disclosed in the README. The folders are blocked, and Vijay runs the scoring himself |
+| 12 | The same assistant tried to open a blocked folder again | A safety check in the tool stopped it | Nothing was read | Vijay was asked to disconnect that project from the chat |
+
+### What we learned
+
+- **Written rules give everyone something to check against.** Number 3 was found only because rule IX was written down.
+- **Early mistakes are cheap.** Numbers 1 to 6 were fixed by changing text.
+- **Documents are not enough.** Numbers 7 and 8 were found by a question and by tests, not by reading the spec.
+- **A rule does not enforce itself.** Numbers 11 and 12 happened after the rule was written. Blocking the folders helped more than the rule alone.
+- **One reviewer is not enough.** Most mistakes were caught by someone, or something, other than the one who made them.
+
+**Our working rule:** the assistant may write the code, but it does not decide alone what "correct" means. We write that down, someone else checks it, and we test it with cases nobody planned for. Before approving, we ask what happens to the client if it is wrong.
+
+**What we cannot claim:** that this way of working reduced mistakes by any amount. We have no version built without it to compare with.

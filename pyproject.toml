@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "folio-pagebound"
+version = "0.1.0"
+description = "Company filings as searchable evidence that leads back to its page"
+requires-python = "==3.12.*"
+dependencies = [
+    "docling==2.159.2",
+    "pdfplumber==0.11.10",
+    "pinecone==11.1.0",
+    "streamlit==1.69.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+folio = "folio.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

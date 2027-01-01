@@ -39,7 +39,7 @@ without its heading, period, unit or scope is incomplete evidence.
   missing. A missing unit is shown as "not stated" but does not make the table doubtful on its own.
 - Q: Can a doubtful table be searched before a person checks it? (OQ-2) → A: Yes, with its flag.
 - Q: What can a reviewer do with a flagged item? (OQ-3) → A: Compare it with the original page, but not change
-  it. Recording a review decision is out of the pilot.
+  it. Recording a review decision is out of the pilot, except for the company's name (FR-073).
 - Q: What happens to a PDF in which only some pages are scanned? (OQ-4) → A: If more than half the pages have no
   text, the filing goes to review. Otherwise it is processed and the pages without text are flagged.
 - Q: What happens to old records when the settings change? (OQ-5) → A: New records replace the old ones after the
@@ -60,6 +60,9 @@ without its heading, period, unit or scope is incomplete evidence.
   the scope is "not stated" and is left out of the searched text.
 - Q: Can Operations add filings without the command? → A: Yes, by uploading PDFs on the local page. The page starts
   the same workflow as the command, which keeps working. It is built after the command workflow works.
+- Q: What happens when Folio cannot find the company, but a person can see it? → A: The person confirms it with one
+  command. Folio checks that the name is on the page given, and always shows the name as confirmed by a person. The
+  rule for finding a company does not change.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -132,6 +135,11 @@ supplied filings and can say what happened to it.
    and it shows as failed with the reason.
 9. **Given** an upload with the same name as a file already in the intake folder, **When** it is saved, **Then** the
    existing file is unchanged.
+10. **Given** a filing that needs review because no company was found, **When** a person confirms the name and the page
+    where it is printed, **Then** the next run processes the filing normally, and its results say "Confirmed by a
+    person".
+11. **Given** the same filing, **When** nobody has confirmed the name, or the name is not on the page given, **Then** the
+    filing still needs review and nothing is uploaded.
 
 ---
 
@@ -224,7 +232,7 @@ first, with the settings in use and every AI model.
 **Acceptance Scenarios**:
 
 1. **Given** recorded activity, **When** a person opens the area, **Then** they see searches, runs, uploads, model calls,
-   flags, removals and refused uploads, newest first.
+   flags, removals, refused uploads and company confirmations, newest first.
 2. **Given** a search in the list, **When** a person looks at it, **Then** the typed question is not shown. No entry
    shows a key or full filing text.
 3. **Given** an approved setup, **When** a person opens the area, **Then** they see its settings version, who approved it
@@ -247,6 +255,10 @@ first, with the settings in use and every AI model.
 | Several filings for the same company and year, including a newer version | All stay searchable. Each result shows its filing date and file name. |
 | No filing date found | The result shows "not stated". This alone does not flag the filing. |
 | Unknown type or layout | Sent to a person with the reason. |
+| No company found | Sent to review with the reason. Nothing is uploaded until a person confirms the name. |
+| A person confirms a name that is not on the page given, or a page without text | Refused with the reason. Nothing is recorded as confirmed. |
+| A person confirms a company for a filing in which Folio found one, or which needs review for another reason | Refused with the reason. |
+| Folio finds a different company later, after a person confirmed one | The filing needs review again. Neither name is chosen. |
 | Table that continues on the next page | Kept with its headings and all its pages, or flagged. |
 | Table with missing column headings or period | Flagged as doubtful. |
 | Table with a missing unit | The unit is shown as "not stated". This alone does not make the table doubtful. |
@@ -414,7 +426,8 @@ first, with the settings in use and every AI model.
   - the settings version in use, and who approved it and when, or "Not approved yet"
   - each AI model's name, purpose, where it runs and what it receives, with the sentence "No AI model writes, explains or
     judges a figure"
-  - searches, runs, uploads, model calls, flags, removals and refused uploads, newest first, from the existing records
+  - searches, runs, uploads, model calls, flags, removals, refused uploads and company confirmations, newest first, from
+    the existing records
 
   It MUST NOT show keys, full filing text or typed questions.
 - **FR-064**: Before a typed question is sent to an outside service, Folio MAY mask email addresses and phone
@@ -447,6 +460,21 @@ first, with the settings in use and every AI model.
   alone.
 - **FR-072**: Only one run MUST be in progress at a time, whether it was started on the page or by the command.
 
+**Confirming a company** (added after the check on the 10 filings)
+
+- **FR-073**: When a filing needs review because Folio did not find its company, a person MUST be able to confirm the
+  name with one command, after checking the filing.
+  - The person MUST give the name, their own name, and the physical PDF page where the company's name is printed.
+  - Folio MUST check that the name is printed on that page. If it is not, or if the page has no text, Folio MUST refuse
+    with the reason, and the filing still needs review.
+  - Folio MUST record the company's name as printed, who confirmed it, when, and the page. A later confirmation MUST NOT
+    erase an earlier one.
+  - The name MUST be shown as "Confirmed by a person", apart from what Folio found.
+  - A confirmation MUST apply only to the file with that content. It MUST NOT change the rule for finding a company, and
+    MUST NOT replace a company that Folio found.
+  - After that, the filing MUST continue through the normal workflow, with every other check. Without a confirmation,
+    nothing from the filing MUST be uploaded, in an experiment or for analysts.
+
 ### Key Entities
 
 - **Filing**: a company's PDF. Has a file ID based on its content, file name, company, period, filing date (or
@@ -462,6 +490,8 @@ first, with the settings in use and every AI model.
 - **Setup**: the parsing, chunking and labelling choices under one settings version, with its scores and
   approval.
 - **Golden question**: one of 30 supplied questions. 25 are answerable and 5 are not.
+- **Company confirmation**: the company's name that a person confirmed for one file, with the page, the person and the
+  time.
 - **AI model entry**: a model's purpose, where it runs and what data it receives.
 
 ## Success Criteria *(mandatory)*
@@ -505,6 +535,11 @@ first, with the settings in use and every AI model.
 - **SC-017**: In tests, no upload overwrites an existing file, and no file that is not a PDF or is over the size limit
   is saved.
 
+**Confirming a company**
+
+- **SC-018**: In tests, a filing without a company adds zero passage records until a person confirms a name that is on
+  the page given. After that it succeeds, and every result from it says "Confirmed by a person".
+
 **Measures**: Hit Rate@3 asks whether at least one relevant passage is in the top three. Completeness asks
 whether the three together hold every value, period, unit and context needed. Source accuracy asks whether the
 company, file name and physical page are correct.
@@ -515,7 +550,8 @@ company, file name and physical page are correct.
 
 - The pilot covers the 10 supplied Phase 1 PDFs, including text and tables, and PDFs that Operations adds later.
 - Not in the pilot: chatbot, generated answers, hybrid search, reranking, images, comparing embedding models,
-  separate user roles, logins, hosting on a server, budget alerts, and recording a review decision.
+  separate user roles, logins, hosting on a server, budget alerts, and recording a review decision other than the
+  company's name (FR-073).
 - Staff cannot remove a filing themselves in the pilot. They ask Engineering to remove it.
 - Reading scanned pages, other languages and production integrations need approval first.
 
@@ -537,6 +573,9 @@ company, file name and physical page are correct.
 - After a filing is processed with new settings, an earlier search may not show the same results.
 - After a failed update with new settings, an analyst may see the same passage twice until the retry.
 - The local page has no login. Anyone who can use this computer can add filings and search.
+- Folio cannot check who a person is, so the name of the person who confirms a company is as they typed it.
+- Folio checks that a confirmed name is on the page, not that it is the right company. A customer's name can be on the
+  page too. That judgement is the person's.
 - Names and other personal details in typed questions are not detected. Filing text is not masked, because the
   source never changes.
 

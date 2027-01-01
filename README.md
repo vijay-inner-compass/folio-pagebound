@@ -14,6 +14,7 @@ It is a pilot for Marrow Street Research, a fictional client, using 10 public co
 | [Spec](specs/001-folio/spec.md) | What Folio must do, and how we will know it works |
 | [Plan](specs/001-folio/plan.md) | How it will be built and tested |
 | [Decision journey](Docs/decision-journey.md) | Why the main decisions were made |
+| [Known weaknesses](Docs/known-weaknesses.md) | Where Folio can be wrong or incomplete |
 
 ## Use of AI assistants
 

@@ -9,7 +9,8 @@
 | Item | If missing |
 |---|---|
 | Company, file name, physical page or pages | Never missing |
-| Period | "not stated", with the flag for tables |
+| "Confirmed by a person", beside the company, when Folio did not find it itself | Nothing shown. Folio found the company |
+| Period: a table shows its own periods, and text shows "Filing year" | "not stated", with the flag for tables |
 | Filing date | "not stated", no flag |
 | Currency, unit and scope, when it contains a figure. Each figure has the unit of its own row or column | "not stated", no flag for this alone. Easy to see |
 | Original text | In full, or "This passage has been cut short" |
@@ -19,5 +20,6 @@
 | Warning that the filing's upload is incomplete | Nothing shown |
 
 ## Actions
-Open the PDF at the page. See the trace: original text, added labels, pages, parser, settings version. Reopen an
+Open the PDF at the page. See the trace: original text, added labels, pages, parser, settings version. For a
+confirmed company, the trace also shows who confirmed it, when, and the page where the name is printed. Reopen an
 earlier search. No action changes a passage or a flag.

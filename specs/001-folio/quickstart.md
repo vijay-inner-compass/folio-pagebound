@@ -29,3 +29,4 @@ For use after building. Commands are the proposals in the
 | 15 | Upload two PDFs on the local page and press Process, then run `folio run` | Progress and a result for each, then both skipped with zero records added | SC-016 |
 | 16 | Upload a text file renamed to `.pdf`, a PDF over 50 MB, and a PDF whose name is already used | The first two are refused and not saved. The third gets a new name, and the existing file is unchanged | SC-017 |
 | 17 | Start a run while another is in progress | It is refused with a plain message | FR-072 |
+| 18 | Run a filing without a clear company. Confirm a name that is not on the page given, then the right one, and run it again | Needs review with nothing uploaded, then refused, then succeeded with "Confirmed by a person" on its results | SC-018 |

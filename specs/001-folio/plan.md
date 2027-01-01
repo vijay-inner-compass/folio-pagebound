@@ -4,6 +4,7 @@
 
 **Status**: Approved by Vijay Kulkarni on 2027-01-01. All 21 plan questions are answered. Q22 to Q26
 were added the same day, with the tasks. No code until he has reviewed the tasks and given the go-ahead.
+FR-073, confirming a company, was added later and approved by him on 2027-01-01 (Q27).
 
 ## Summary
 
@@ -47,21 +48,22 @@ data in the repository
 ## Constitution Check
 
 *Checked before research and again after design, against constitution v1.2.0. All 11 rules were
-rechecked on 2027-01-01 after the changes for units, scope and PDF upload (FR-065 to FR-072).*
+rechecked on 2027-01-01 after the changes for units, scope and PDF upload (FR-065 to FR-072), and again after FR-073
+(confirming a company).*
 
 | Rule | How the plan meets it | Result |
 |---|---|---|
-| I. Evidence stays whole | A table stays in one chunk with its headings, periods, units and footnotes. Split parts repeat them. Each row or column keeps its own unit, and a stated scope is in the searched label. Passages are marked "table" or "commentary", so a reason is never taken from a table. | Pass. Even-sized can be chosen only if no scored table loses its headings (Q7). |
-| II. Every result leads to a page | Every passage stores all its physical pages, including heading and footnote pages. | Pass |
-| III. The source never changes | Original text is stored untouched. Labels, repeated headings and moved footnotes are marked as added. | Pass |
-| IV. Flag, never guess | Doubt checks run on every table. Headings are carried forward only under the Q3 rule. Unclear heading levels are recorded, not guessed. Real unit conflicts are always flagged. An unclear unit or scope is "not stated". | Pass |
-| V. Fair choices | Same filings, questions, model and search settings. [Scoring rules](./contracts/scoring-rules.md) approved on 2027-01-01, before any experiment, including the rules for wrong scope and a figure's own unit. Near-tie rule applied in full. | Pass |
-| VI. Safe to rerun | Stable IDs, confirmation of every record, and safe retry. The page starts the same workflow as the command, and only one run is in progress at a time. An upload never overwrites a file. | Pass |
-| VII. Operations can run it alone | One workflow, started by one command or on the local page, and an operating guide. Analysts search on the same page, without code. | Pass |
-| VIII. Stay inside the pilot | No chatbot, generated answers, filters, hybrid search, reranking or images. Docling's OCR is on by default and is turned off. PDF upload is a way to add filings, which is in scope. No logins, roles or server hosting. | Pass |
-| IX. Keys and client material stay private | Keys come from the environment. Folio sends filing text only to Pinecone, and Docling runs on this computer. Uploaded files stay on this computer, outside the repository. AI coding assistants may read only the 10 supplied filings and output made from them, during development. | Pass |
-| X. Every important action leaves a record | Runs, model calls, flags and uploads are recorded with IDs and counts. Refused uploads are recorded too. Search history is separate. | Pass |
-| XI. Tests catch silent failures | The ten FR-058 tests, plus tests for heading levels, scoring, footnotes, split tables, several units in one table, scope and uploads. All run offline. | Pass |
+| I. Evidence stays whole | A table stays in one chunk with its headings, periods, units and footnotes. Split parts repeat them. Each row or column keeps its own unit, and a stated scope is in the searched label. Passages are marked "table" or "commentary", so a reason is never taken from a table. A filing without a company is never uploaded, because its figures would lose it. | Pass. Even-sized can be chosen only if no scored table loses its headings (Q7). |
+| II. Every result leads to a page | Every passage stores all its physical pages, including heading and footnote pages. A confirmed company has the page where its name is printed. | Pass |
+| III. The source never changes | Original text is stored untouched. Labels, repeated headings and moved footnotes are marked as added. A confirmed name is stored as printed, in its own record, and never as found by Folio. | Pass |
+| IV. Flag, never guess | Doubt checks run on every table. Headings are carried forward only under the Q3 rule. Unclear heading levels are recorded, not guessed. Real unit conflicts are always flagged. An unclear unit or scope is "not stated". A missing company goes to a person, with the reason. Folio does not suggest a name, and refuses one that is not on the page. | Pass |
+| V. Fair choices | Same filings, questions, model and search settings. [Scoring rules](./contracts/scoring-rules.md) approved on 2027-01-01, before any experiment, including the rules for wrong scope and a figure's own unit. Near-tie rule applied in full. Every experiment uses the same confirmed names, which are given before the first upload. | Pass |
+| VI. Safe to rerun | Stable IDs, confirmation of every record, and safe retry. The page starts the same workflow as the command, and only one run is in progress at a time. An upload never overwrites a file. Confirming adds no passages, and the same confirmation given twice is kept once. | Pass |
+| VII. Operations can run it alone | One workflow, started by one command or on the local page, and an operating guide. Analysts search on the same page, without code. Confirming a company is one command, without an engineer. | Pass |
+| VIII. Stay inside the pilot | No chatbot, generated answers, filters, hybrid search, reranking or images. Docling's OCR is on by default and is turned off. PDF upload is a way to add filings, which is in scope. No logins, roles or server hosting. Confirming a company completes a label, which is in scope. Other review decisions stay out. | Pass |
+| IX. Keys and client material stay private | Keys come from the environment. Folio sends filing text only to Pinecone, and Docling runs on this computer. Uploaded files stay on this computer, outside the repository. The company's name goes to Pinecone as part of the label, as for any filing. The name of the person who confirmed it stays on this computer. AI coding assistants may read only the 10 supplied filings and output made from them, during development. | Pass |
+| X. Every important action leaves a record | Runs, model calls, flags and uploads are recorded with IDs and counts. Refused uploads are recorded too. A confirmation records the name, page, person and time, and is never erased. Search history is separate. | Pass |
+| XI. Tests catch silent failures | The ten FR-058 tests, plus tests for heading levels, scoring, footnotes, split tables, several units in one table, scope, uploads and confirming a company. All run offline. | Pass |
 
 No rule is broken, so there is nothing to justify under Complexity Tracking.
 
@@ -109,8 +111,9 @@ himself, and shares only totals, scores by question ID and causes of a miss.
 3. **Sort** it by content into a type, based on its document form. Unknown type, or not in English: send to a
    person with the reason.
 4. **Parse** with Docling, test every table for doubt, and use pdfplumber where needed.
-5. **Chunk** and **label** using the approved settings for that type. If no company is found, send to review with the
-   reason. Nothing is uploaded, because every result must name its company (rule II).
+5. **Chunk** and **label** using the approved settings for that type. If no company is found, or it is not
+   certain (section 4), send to review with the reason. Nothing is uploaded, because every result must name its company (rule II).
+   If a person has confirmed the company (FR-073), that name is used and the filing continues.
 6. **Embed**, reusing saved embeddings.
 7. **Upload**, then confirm every record by its ID.
 8. **Finish**: mark as succeeded only when sent equals confirmed. Then remove records from the old settings.
@@ -125,7 +128,8 @@ Steps 4 to 7 can fail. The file then shows as failed with the reason, and a retr
   stays, even if the fallback reads the table.
 - **Doubt checks** (FR-011): two or more amounts in one cell; a heading that mixes years or amounts; a number on
   the page missing from the extracted table; missing column headings or period. The third check compares the
-  table with page text read separately by pdfplumber, including brackets and minus signs.
+  table with page text read separately by pdfplumber, including brackets and minus signs. A table that the parser
+  reads as plain text has lost its headings, so its page is flagged as "column headings or period missing".
 - **Tables that continue**: headings and units are carried forward only when the second part is on the next
   page, has the same number of columns, and has a repeated title or a "continued" mark. Every page is listed.
   Otherwise the table is flagged. Incyte 42-43 has neither mark, so its expected result is a flag.
@@ -180,6 +184,31 @@ default, so the plan sets it to return an error instead.
 - Fixed rules write the labels: company, period, section path, table title, units, and scope when stated. No AI
   model is used.
 - Labels are embedded with the text, and also stored separately and marked as added.
+- **Company**: taken from the line "Exact name of registrant". Without that line, it is accepted only if the first three
+  pages and the headings agree on one company, and no other company is named as often. Otherwise the filing needs review.
+- **Company confirmed by a person** (FR-073): `folio confirm FILE --company NAME --page N --by PERSON`.
+  - FILE is the name of a PDF in the intake folder or among the supplied filings. Folio then works with its content, not
+    its name.
+  - It is accepted only if the filing's latest result, from `folio run` or `folio experiment --samples`, is "needs review" because no company was found. Any other reason
+    for review is not changed by it.
+  - Folio compares the name with pdfplumber's text of that physical page. Spaces and capital letters are ignored, but
+    the words and punctuation must match, and the name must not begin or end inside a longer word. The spelling on the
+    page is the one that is kept.
+  - The confirmation belongs to the file ID, so it also holds under a new file name and with a new settings version. A
+    new version of the filing has other content, and needs its own.
+  - The command only records the name. The next `folio run` or `folio experiment` continues the filing, so there is no
+    second pipeline and the one-run lock still holds.
+  - Folio still looks for the company in every run. If it finds the same company, it shows its own result. If it finds
+    a different one, the filing needs review again.
+  - The searched label says "Company: NAME", as for any filing, so that a confirmed filing is not harder or easier to
+    find. "Confirmed by a person" is stored beside it and shown, but not embedded.
+  - **Correcting a mistake**: before the next run, confirm again. The latest one counts, and the earlier one is kept.
+    After an upload, Engineering removes the filing first. The removal ends its confirmation but keeps the record.
+- **Periods**: two separate facts are kept, the filing's year and the periods of each table.
+  - A table's label uses the periods in its own headings or title. A table is never labelled with only the filing's year.
+  - Text keeps the filing's year, worded as "Filing year", so that it is not read as the period of every figure in it.
+  - If a table's period is not found, the table is flagged (FR-011). The filing's year is not used in its place.
+  - A short year such as "FY23" is "not stated" and the table is flagged. It is never turned into 2023.
 - **Units** (FR-065): the label lists every unit found.
   - Each row or column keeps its own unit, taken from its heading, its row name or the signs in its cells, such as %
     or $.
@@ -189,9 +218,12 @@ default, so the plan sets it to return an error instead.
   - **Real conflict**: two units claim the same figure, such as a row that says % under a column that says thousands,
     or a title and the sentence before it that disagree. Always flagged. If the title and the sentence disagree, the
     title's unit is shown with the flag. In any other conflict the unit is shown as "not stated".
+  - Crore and lakh are units of their own. Beside thousands, millions or billions for the same figures, they are a real
+    conflict. They are never converted.
   - An unclear unit is "not stated".
 - **Scope** (FR-066): Consolidated or Company is added to the searched label when the filing states it for that
   statement or section. Otherwise it is stored as "not stated", left out of the searched text, and not guessed.
+  "Group" is never shown as Company. If both are named, the scope is "not stated".
 - An even-sized chunk can touch more than one table or statement. Its label lists each unit and scope found.
 - Currency and filing date are stored and shown as found, or "not stated". They are not embedded.
 
@@ -277,7 +309,9 @@ file shows as failed and can be retried.
 
 A PDF that is corrupted or password-protected is saved and then goes to review, as with the command (FR-004).
 
-**Status and flags** shows runs, failures and flags, and a flagged item beside its original page.
+**Status and flags** shows runs, failures and flags, and a flagged item beside its original page. For a filing without a
+company, it gives the command that confirms one, and after that who confirmed it, when and the page. There is no button
+for it.
 
 **Audit and AI use** (FR-053) is an optional, read-only fourth area. It is built only after all the required work. It shows:
 
@@ -322,7 +356,8 @@ The status word is always shown too, never colour alone (FR-071).
 
 - **Layout**: one clear font, body text of at least 16px, generous spacing, and one main button in each area.
 - **Search results**: each result is a card, in this order:
-  1. Company, period and page. File name and filing date go just below.
+  1. Company, period and page. File name and filing date go just below. A confirmed company has "Confirmed by a person"
+     beside it.
   2. Any flag or warning.
   3. The passage. When it contains a figure, its currency, unit and scope are shown with it.
   4. A section that opens on click, with the added labels and the trace.
@@ -374,6 +409,7 @@ pilot.
 | The blocking setting does not stop scripts, other AI tools, or Claude Code sessions opened in another project | Accepted by Vijay on 2027-01-01, with no extra check. AI assistants must not run a script that opens the blocked folders. Vijay runs the experiments and the scoring program himself |
 | The filings are public but include names of directors and officers | Stored in Pinecone in the US for this pilot only, and deleted only after the assessment is confirmed as finished. Vijay approves the deletion (FR-040) and it is recorded (FR-057). A real client needs a privacy review first |
 | The local page has no login, so anyone who can use this computer can add filings and search | Known limit of the pilot. Logins and roles are out of scope |
+| A person could confirm the wrong company, if its name is also on the page | Accepted by Vijay on 2027-01-01. Every result says "Confirmed by a person", and its trace gives the page, so it can be checked |
 | English filings only | Other languages need approval (rule VIII) |
 
 ## Project Structure
@@ -426,7 +462,8 @@ Each step ends with something Vijay can check. Tasks come later, from `/speckit-
 4. From the evening of 1 January 2027, Vijay checks the golden dataset against the filings by hand, and marks the exact
    evidence text, pages, periods, units and stated scope. The five quick-check questions come first. It is kept in
    `data/evidence/`, which Git ignores. Any golden answer in doubt is recorded.
-5. Once step 2 is finished and the five are marked, Vijay uploads E1, in several runs if needed, and reports its total
+5. Once step 2 is finished and the five are marked, Vijay confirms the company of any filing in which Folio found none
+   (FR-073). Then he uploads E1, in several runs if needed, and reports its total
    tokens and time. Then he uploads E2, E3 and E4. This may run while he marks the other evidence. Nothing is searched.
 6. After all 25 questions are marked, Vijay runs the quick check and scores E1 to E4. Compare the results and choose a
    default.
@@ -466,3 +503,4 @@ Answered by Vijay Kulkarni on 2027-01-01.
 | Q24 | Upload the experiments while evidence is being marked? | Yes, once the parser and heading rule are settled and the five quick-check questions are marked. No search or scoring until all 25 are marked |
 | Q25 | Question IDs in the report | Only for incomplete answers |
 | Q26 | More blocked paths | `data/intake/`, `data/live/`, `data/experiments/` and `.env` |
+| Q27 | Company that Folio cannot find | A person confirms it with one command (FR-073). Decided by Vijay on 1 January 2027, with the details in section 4 |

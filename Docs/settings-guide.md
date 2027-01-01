@@ -1,0 +1,46 @@
+# Settings guide
+
+This guide explains the files in `config/`. JSON files cannot hold comments, so the reasons are here. A test fails if a
+main setting is missing from this guide.
+
+## Before you change anything
+
+- Folio makes a **settings version** from the rules that affect passages, and from the code for those rules. A new
+  version means that every filing is processed again, and new records replace the old ones.
+- A new version is not approved. Analysts cannot rely on it until Vijay Kulkarni approves it (FR-049).
+- `approval`, `limits`, `index` and `search` do not change the version, because they do not change any passage.
+
+## `settings.json`
+
+| Setting | Meaning | Why this value |
+|---|---|---|
+| `embedding` | The model that turns text into numbers, the size of its output, and the most tokens it takes | Approved on 2027-01-01. It must stay the same in every experiment (FR-048). Longer text gives an error, so nothing is cut silently |
+| `index` | The Pinecone index: name, how closeness is measured, and where it is | `us-east-1` is the only region on the free plan |
+| `search` | How many passages a search shows | Three, by rule VIII |
+| `limits` | `tokens_per_run` stops a run before it uses too much of the monthly allowance. `upload_megabytes` is the largest file the page accepts | 500,000 until E1 is measured (Q5). 50 MB, because the largest supplied filing is 1.6 MB (Q21) |
+| `approval` | Who approved which settings version, and when. `null` means "Not approved yet" | Only Vijay fills this in: `settings_version`, `approved_by` and `date`. It stops counting when a rule changes |
+| `default` | The parser, the fallback parser, the chunking method and the labels for every filing | Even-sized with labels, until the experiments show what is better |
+| `filing_types` | For each type: `recognition`, the rules that recognise it, and `different_settings`, if it needs any | A type gets different settings only if they lead by more than one question (FR-032). `recognition` is `null` until T026 |
+
+### Inside `default`
+
+| Setting | Meaning | Why this value |
+|---|---|---|
+| `parser`, `fallback_parser` | Who reads the pages first, and who reads them if that fails or a table is doubtful | Docling, then pdfplumber. Confirmed or changed in T055 |
+| `chunking.method` | `even`, `structure` or `parent_child` | See plan section 3 |
+| `chunking.size` | The most tokens in a passage of text | 512 (Q4) |
+| `chunking.overlap` | Tokens repeated from the passage before. Only for `even` | 64 (Q4), so that a sentence at a cut is whole in one of the two |
+| `chunking.very_small` | Pieces below this size are joined, but only under the same main heading. Only for `structure` | 50 (Q4) |
+| `labels.embedded` | Whether the labels are sent to the model with the text. They are always stored and shown | `false` only in E1, to measure what labels add (FR-029) |
+
+## `experiments.json`
+
+Each experiment uses `settings.json`, with its own `chunking` and `labels` in place of the default. Nothing else may
+differ, so that the comparison is fair (FR-031). Each has its own settings version.
+
+| Experiment | What it is | Compared with |
+|---|---|---|
+| `E1` | Even-sized, labels not embedded | The baseline |
+| `E2` | Even-sized, labels embedded | E1, to show the effect of labels |
+| `E3` | Structure-aware, labels embedded | E2, to show the effect of structure |
+| `E4` | Parent-child, labels embedded | E2 and E3, to show the effect of searching small and showing more |
