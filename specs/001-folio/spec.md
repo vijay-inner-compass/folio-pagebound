@@ -301,8 +301,16 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 - **FR-032**: One default setup MUST be chosen. A different setup for a type of filing MUST be used only when
   the evidence is clear, which at least means a lead of more than one question.
 - **FR-033**: Each choice and its trade-off MUST be recorded so that the engineering lead can understand it.
+  Rejected options MUST be reported along with the chosen one.
 - **FR-056**: A program MUST score the 25 answerable questions using evidence marked before the experiments.
   Vijay Kulkarni MUST check a sample by hand.
+- **FR-059**: Approved parsing, chunking and labelling settings for each type of filing MUST be kept together in
+  one versioned place, with the rules for recognising that type.
+- **FR-060**: Each type of filing MUST have a default parser and a fallback parser.
+- **FR-061**: At least two parsing failures MUST be shown beside the original page, and each fix MUST be tested
+  on a different page.
+- **FR-062**: Every question that is not completely answered MUST have a recorded cause: parsing, chunking,
+  labelling or search.
 
 **Keeping records**
 
