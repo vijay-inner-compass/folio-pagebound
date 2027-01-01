@@ -52,7 +52,7 @@ Sync Impact Report (temporary: remove before committing)
 
 ### VI. Safe to rerun
 
-- The same unchanged file MUST NOT create duplicate records.
+- The same unchanged file MUST NOT create duplicate records when run with the same settings version.
 - A failed run MUST record the file and reason and be safe to retry.
 - A filing MUST NOT be marked complete until all its records are confirmed.
 
@@ -112,4 +112,4 @@ analysts make decisions using incorrect information.
   one, PATCH clarifies wording.
 - Every feature plan is checked against these principles before work starts.
 
-**Version**: 1.1.0 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01
+**Version**: 1.1.1 | **Ratified**: 2027-01-01 | **Last Amended**: 2027-01-01

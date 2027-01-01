@@ -216,11 +216,12 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 | Unchanged file run with a new settings version | New passage records replace the old ones after the new ones are confirmed. |
 | Same file under a new name | Recognised by its content and skipped. No passage records are added. |
 | Several filings for the same company and year, including a newer version | All stay searchable. Each result shows its filing date and file name. |
-| No filing date found | The result shows "not stated", and the filing is flagged. |
+| No filing date found | The result shows "not stated". This alone does not flag the filing. |
 | Unknown type or layout | Sent to a person with the reason. |
 | Table that continues on the next page | Kept with its headings and all its pages, or flagged. |
 | Table with missing column headings or period | Flagged as doubtful. |
 | Table with a missing unit | The unit is shown as "not stated". This alone does not make the table doubtful. |
+| Figure with a missing currency or scope | It is shown as "not stated". This alone is not flagged. |
 | Upload that stops halfway | The file shows as failed. Its stored passages stay searchable, with a warning, until the retry. |
 | Question the filings cannot answer | The three closest passages appear with the standard notice. |
 
@@ -254,14 +255,17 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
   table is doubtful when one cell holds two or more amounts, a heading mixes years or amounts, a number on the
   page is missing from the extracted text, or the column headings or period are missing.
 - **FR-012**: Folio MUST NOT guess a missing heading, period, unit, filing date or explanation. A missing unit
-  MUST be shown as "not stated" and does not make a table doubtful on its own.
+  MUST be shown as "not stated" and does not make a table doubtful on its own. A missing currency or scope MUST
+  be shown as "not stated" and MUST NOT be flagged on its own.
 
 **Searching and checking**
 
 - **FR-013**: Analysts MUST be able to search and open the source page without an engineer or code.
 - **FR-014**: Each search MUST show the three closest passages in full, or say clearly when one is cut short.
-- **FR-015**: Each result MUST show its company, file name, filing date and physical PDF page or pages.
-- **FR-016**: If no filing date is found, the result MUST show "not stated" and the filing MUST be flagged.
+- **FR-015**: Each result MUST show its company, period, file name, filing date, physical PDF page or pages, and
+  any flag. When the passage contains a figure, the result MUST also show its currency, unit and scope.
+- **FR-016**: If no filing date is found, the result MUST show "not stated". The filing MUST NOT be flagged for
+  this alone.
 - **FR-017**: Each search MUST show "These are the closest passages, not an answer."
 - **FR-018**: A reason for a change MUST come from management commentary, not from a table.
 - **FR-019**: A doubtful table MUST stay searchable, and a result that includes one MUST show that it is flagged.
@@ -332,6 +336,19 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
   on the 10 supplied filings is allowed before approval.
 - **FR-050**: Known weaknesses MUST be written down and shown to users.
 
+**Tests**
+
+- **FR-058**: Each of these five silent failures MUST have at least one positive and one negative test. Tests
+  MUST run without live Pinecone calls, paid requests or internet access.
+
+| Silent failure | Positive test | Negative test |
+|---|---|---|
+| A figure with the wrong year | The year stays with its figure | Missing headings are flagged |
+| Duplicate records | A new file adds records | A second run adds zero |
+| An upload that stops halfway | The retry confirms all records | Before the retry, the file shows failed and its results carry a warning |
+| A lost minus sign | (6,474) keeps its brackets | 6,474 without brackets is not accepted |
+| A wrong page | The named page contains the figure | A page without the figure is not accepted |
+
 **Deliverables**
 
 - **FR-051**: The pilot MUST deliver these five items in the repository, with reports as Markdown:
@@ -390,6 +407,7 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
   have not since been processed with new settings.
 - **SC-011**: A search of the repository and logs finds no key, supplied PDF or question file.
 - **SC-012**: Every AI model in use appears in the model list.
+- **SC-013**: All ten tests listed under FR-058 pass.
 
 **Measures**: Hit Rate@3 asks whether at least one relevant passage is in the top three. Completeness asks
 whether the three together hold every value, period, unit and context needed. Source accuracy asks whether the
