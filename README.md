@@ -6,14 +6,14 @@ finds evidence. It does not write answers.
 
 It is a pilot for Marrow Street Research, a fictional client, using 10 public company filings in English.
 
-**Status:** planning. Nothing has been built yet.
+**Status:** plan approved on 1 January 2027. Tasks come next. Nothing has been built yet.
 
 | Document | What it holds |
 |---|---|
 | [Constitution](.specify/memory/constitution.md) | The 11 rules that must always be true |
 | [Spec](specs/001-folio/spec.md) | What Folio must do, and how we will know it works |
 | [Plan](specs/001-folio/plan.md) | How it will be built and tested |
-| [Journey](Docs/constitution-and-spec-journey.md) | Why the main decisions were made |
+| [Decision journey](Docs/decision-journey.md) | Why the main decisions were made |
 
 ## Use of AI assistants
 

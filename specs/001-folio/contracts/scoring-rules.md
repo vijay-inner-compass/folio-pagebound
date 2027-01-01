@@ -1,12 +1,13 @@
 # Contract: Scoring rules
 
-**Status**: Approved by Vijay Kulkarni on 2027-01-01, before any experiment (rule V, FR-030). Any change now means
-scoring every experiment again.
+**Status**: Approved by Vijay Kulkarni on 2027-01-01, before any experiment (rule V, FR-030). The rules for wrong scope and for a
+figure's own unit were added and approved the same day, also before any experiment. Any change after the first
+experiment means scoring every experiment again.
 
 ## Before scoring
 The golden dataset gives source pages and a summary of the evidence, not the exact text. So, for each of the 25
 answerable questions, a person checks the filing and marks the smallest sufficient evidence: the exact text and figures, with
-company, file, pages, period and unit.
+company, file, pages, period, the figure's own unit, and scope when the filing states it.
 
 ## Measures for the 25 answerable questions
 | Measure | Scored yes when |
@@ -17,9 +18,11 @@ company, file, pages, period and unit.
 
 - "Passage" means what the reader sees: the chunk, or the sub-section for parent-child.
 - Labels shown with a passage count as context. Values must be in the original text.
+- A unit earns credit only if it is shown as the figure's own unit. A label that lists several units is not enough.
 - Parent-child also gets each score on the child alone. That score is reported but does not decide the winner.
-- **Misleading match**: a passage on the same topic but from the wrong company, period or segment, or a forecast
-  shown for a question about a fact. The program finds wrong company and period. A person marks the rest.
+- **Misleading match**: a passage on the same topic but from the wrong company, period, segment or scope, such as Company
+  instead of Consolidated, or a forecast shown for a question about a fact. The program finds wrong company and
+  period, and wrong scope when both scopes are stated. A person marks the rest.
 
 ## The 5 unanswerable questions
 A person reviews the three passages and records misleading matches. These are reported separately.

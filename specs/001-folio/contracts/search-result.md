@@ -11,11 +11,11 @@
 | Company, file name, physical page or pages | Never missing |
 | Period | "not stated", with the flag for tables |
 | Filing date | "not stated", no flag |
-| Currency, unit and scope, when it contains a figure | "not stated", no flag for this alone. Easy to see |
+| Currency, unit and scope, when it contains a figure. Each figure has the unit of its own row or column | "not stated", no flag for this alone. Easy to see |
 | Original text | In full, or "This passage has been cut short" |
 | Added labels | Marked "Added by Folio" |
 | Kind: table or commentary | Tables add: "A table can show a change, not the reason" |
-| Flag and its reason | Nothing shown |
+| Flag and its reason, including two units that claim the same figure | Nothing shown |
 | Warning that the filing's upload is incomplete | Nothing shown |
 
 ## Actions

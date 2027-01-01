@@ -24,3 +24,8 @@ For use after building. Commands are the proposals in the
 | 10 | Search the repository, its history and the logs | No key, PDF or question file | SC-011 |
 | 11 | Compare models in use with the list in [research.md](./research.md) | Every model is listed | SC-012 |
 | 12 | Read the evaluation report | All 30 questions in all four sets, with and without labels | SC-001 to SC-004 |
+| 13 | Search for figures in a table with several units | Each figure shows its own unit, and there is no flag for having several | SC-014 |
+| 14 | Find two statements that differ only in scope, and trace both | Each has its own scope in the searched label | SC-015 |
+| 15 | Upload two PDFs on the local page and press Process, then run `folio run` | Progress and a result for each, then both skipped with zero records added | SC-016 |
+| 16 | Upload a text file renamed to `.pdf`, a PDF over 50 MB, and a PDF whose name is already used | The first two are refused and not saved. The third gets a new name, and the existing file is unchanged | SC-017 |
+| 17 | Start a run while another is in progress | It is refused with a plain message | FR-072 |

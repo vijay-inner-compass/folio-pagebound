@@ -1,8 +1,8 @@
-# How we built the constitution and spec
+# Decision journey: constitution, spec and plan
 
-**Purpose:** to explain how the constitution and spec were reached, and why each main decision was made. Use it to prepare for the demo questions.
+**Purpose:** to explain how the constitution, spec and plan were reached, and why each main decision was made. Use it to prepare for the demo questions.
 
-**Status on 2027-01-01:** constitution v1.2.0 with 11 rules; spec with 64 requirements and 13 success criteria. The plan, code and experiments come next, so this document contains no results from Folio Pagebound itself.
+**Status on 2027-01-01:** constitution v1.2.0 with 11 rules; spec with 72 requirements and 17 success criteria; plan approved, with all 21 plan questions answered. Tasks, code and experiments come next, so this document contains no results from Folio Pagebound itself.
 
 **Where the numbers come from:** figures marked † come from an earlier reference build on the same 10 filings. They helped us write the requirements. They are not results of this project.
 
@@ -16,7 +16,11 @@ flowchart LR
   D --> E[Clarify open questions]
   E --> F[Check against constitution and client pack]
   F -->|gaps found| D
-  F --> G[Plan]
+  F --> G[Plan: how we build and test it]
+  G --> H[Plan review]
+  H -->|gaps found| G
+  H -->|rule IX conflict| C
+  H --> I[Tasks: next step]
 ```
 
 | Step | Question we asked | Output |
@@ -26,6 +30,8 @@ flowchart LR
 | Spec | What must Folio do, and how will we know it works? | User stories, requirements, success criteria |
 | Clarify | What did we leave open? | 14 answers recorded in the spec |
 | Check | Do the files agree with each other, and with the client? | Gaps found and fixed |
+| Plan | How do we build it and compare the methods fairly? | `plan.md`, with 21 questions answered |
+| Plan review | Does the plan follow every rule, and what did it miss? | A heading rule, constitution v1.2.0, and new rules for units and scope |
 
 **How we decided where something belongs**
 
@@ -161,9 +167,84 @@ We chose the cells and wrote down the correct values **before** running any pars
 
 **How we choose a cell:** its neighbour must be very different, so a mistake cannot hide. Medallion's delinquency status of 6.52 is a good test. Home Improvement's 0.09 is not, because the next column is 0.08.
 
-More pages will be added in the plan.
+The plan adds more pages (section 8). Their correct values are still to be written by hand, before any parser runs.
 
-## 8. Questions to expect
+## 8. How we reached the plan
+
+The plan says how Folio will be built and tested. Planning raised 21 questions. All are answered in the [plan](../specs/001-folio/plan.md). These are the 15 points that shaped it most.
+
+### Reading the filings
+
+| # | Point | What we first thought | What changed it | What we decided |
+|---|---|---|---|---|
+| 1 | Parsers | Docling first. Online parsing services were another option | Rule IX allows filing text to go only to Pinecone | Docling first, pdfplumber as the fallback. Both run on this computer. Online services are rejected |
+| 2 | Tables | One table, one chunk | A table can be too big for the embedding model | One table, one chunk. A table that is too big is split by rows, and every part repeats its headings and unit |
+| 3 | Units | Keep the table separate, and rely on a label with company, year and section | That label did not hold the unit. A section can hold a paragraph and a table, and sometimes the unit is only in the sentence before the table | A rule finds the unit and puts it in the label. If two units disagree, the table is flagged. Point 13 refines this |
+| 4 | Footnotes | Put the footnote text in the label | One experiment runs without labels. It would lose evidence as well as labels, so the comparison would be unfair | The text goes in the table's chunk. The metadata holds only a marker and the page |
+
+### Comparing the methods
+
+| # | Point | What we first thought | What changed it | What we decided |
+|---|---|---|---|---|
+| 5 | Third method | Semantic or parent-child. The client allows either | Semantic chunking splits where the topic changes. Tables have few sentences where that happens | Parent-child |
+| 6 | Parent-child rules | Rank each parent by its best child score | That could mean fetching more than three children, which would be unfair to the other methods (rule V) | Three children are fetched, like the other methods. The parent is the sub-section. Both scores are reported: the sub-section shown, and the child alone |
+| 7 | Prediction | Parent-child could win only on paragraph questions, because it shares its table chunks with structure-aware | The plan review showed that text around a table can also help | The prediction stays as written. A planning note beside it explains the second way to win. The child-only score will show how much comes from it |
+
+### Model and tokens
+
+| # | Point | What we first thought | What changed it | What we decided |
+|---|---|---|---|---|
+| 8 | Embedding model | Use `llama-text-embed-v2`. It worked on all 10 filings in the reference build † | We have not compared it with other models | Keep it in every experiment. We say it is suitable and tested, not that it is the best |
+| 9 | Tokens | Storage would be the limit | The real limit is 5 million tokens a month. Six sets in the reference build used 7.5 million † | Measure one set first, then set the limit again. Saved embeddings are reused, so the same text is not paid for twice |
+
+### Test pages and headings
+
+| # | Point | What we first thought | What changed it | What we decided |
+|---|---|---|---|---|
+| 10 | Test pages | BCB 4 was on the list | It tests headings on several levels. Medallion 45 and Wheeler 69 already test difficult headings | Drop BCB 4. Each page that stays tests a different problem |
+| 11 | Headings | The plan had no rule for telling main headings from sub-headings | The plan review found the gap. Docling gives both the same level | A separate rule uses numbering, position and font. An unclear level is recorded, not guessed. It is tested on Medallion 28-29 and Armadale 32-33, because their styles differ |
+
+**Pages for the parser comparison**
+
+| PDF page | Problem it tests |
+|---|---|
+| Medallion 28 | Telling a main heading from its sub-headings. Docling gives both the same level |
+| Medallion 45 | A heading that covers two columns, and brackets that mark a loss |
+| Wheeler 69 | Rows joined into one cell, and a column heading ("Land") that appears twice |
+| Incyte 42-43 | A table that continues on the next page, with no repeated title and no "continued" mark. **The correct result is a flag** |
+| Armadale 23-24 | Two almost identical statements: Consolidated on page 23 and Company on page 24. It tests whether Folio mixes them up |
+| Weis 4 | Thousands, percentages and per-share amounts in one table |
+
+### Rule IX and AI assistants
+
+| # | Point | What we first thought | What changed it | What we decided |
+|---|---|---|---|---|
+| 12 | AI coding assistants | List their use as a limit to confirm with the client | Listing a limit does not meet a rule. Rule IX then allowed filing text to go only to Pinecone | Amend the constitution to v1.2.0. Assistants may read the 10 public filings, and output made from them, during development only |
+
+**The breach that followed.** After v1.2.0 was approved, an AI assistant searched the golden dataset by script. It also opened part of the reference project's marked evidence. This broke rule IX, and was stopped.
+
+| What we did next | Detail |
+|---|---|
+| Disclosed it | It is in the README and the plan's limits. The evaluation report must also state it |
+| Blocked the folders | A project setting stops the AI assistant's file tools from opening the golden dataset, question files and marked evidence |
+| Accepted what the setting cannot stop | Scripts, other AI tools, and sessions of the AI assistant opened in another project |
+| Changed who runs the experiments | Vijay runs the experiments and the scoring himself. He shares only totals, scores by question ID and causes of a miss |
+
+Two earlier uses are also disclosed. Assistants read filing pages before v1.2.0, and one read the golden dataset during the reference build. So nothing tuned on the 30 questions is reused.
+
+### Changes after the plan review
+
+Writing down what each test page tests (point 10) showed two gaps in the plan: points 13 and 14. Point 15 makes the work easier for Operations.
+
+| # | Point | What we first thought | What changed it | What we decided |
+|---|---|---|---|---|
+| 13 | Several units in one table | One unit for each table, and a flag if two disagree | Weis 4 holds thousands, percentages and per-share amounts. They are all correct, so a flag would be a false alarm, and one unit would be wrong for some figures | The label lists every unit. Each row or column keeps its own. Only a real conflict is flagged, where two units claim the same figure. An unclear unit is "not stated" (FR-065) |
+| 14 | Scope | Store and show Consolidated or Company, but leave it out of the searched text | Armadale 23 and 24 are almost identical. Without the scope, search may not tell them apart | Add the scope to the searched label when the filing states it. If not, it is "not stated" and left out of the searched text (FR-066) |
+| 15 | Adding filings | Put PDFs in a folder and run a command | Operations should add filings on a screen, without copying files to a folder or typing a command | Upload starts the same workflow as the command, so there is no second pipeline. Each PDF can be up to 50 MB. It is built after the command works. No logins, roles, server hosting or chatbot (FR-067 to FR-072) |
+
+Points 13 and 14 also changed the [scoring rules](../specs/001-folio/contracts/scoring-rules.md). The wrong scope is now a misleading match. A unit earns credit only if it is the figure's own. Vijay approved both on 2027-01-01, before any experiment (rule V).
+
+## 9. Questions to expect
 
 | Question | Short answer |
 |---|---|
@@ -181,11 +262,27 @@ More pages will be added in the plan.
 | How do you handle personal data? | Masking emails and phone numbers in typed questions is optional and not built yet. Until it is, questions are sent and saved as typed. Names would not be detected even with masking, and we say so |
 | Which requirement are you least sure about? | Whether the rules will recognise a filing type they have never seen |
 
-## 9. What we do not know yet
+**About the plan**
+
+| Question | Short answer |
+|---|---|
+| Why not use an online parser? | Rule IX allows filing text to go only to Pinecone. Docling and pdfplumber run on this computer |
+| Why parent-child and not semantic chunking? | Semantic chunking looks for a change of topic between sentences. Tables have few sentences |
+| Is this the best embedding model? | We do not know. It is suitable and it worked on all 10 filings in the reference build †. We have not compared it with others |
+| Why is a flag the correct result for Incyte 42-43? | The second page has no repeated title and no "continued" mark. Joining the two parts would be a guess (rule IV) |
+| Did an AI assistant see the test answers? | Yes, during the reference build, and again in a breach of rule IX after v1.2.0. We disclose both. Nothing tuned on the 30 questions is reused, but scores may still look better than on new questions |
+| Does uploading on the page work differently from the command? | No. The page saves the file and starts the same workflow. Only one run can be in progress at a time |
+
+## 10. What we do not know yet
 
 - Which parser and chunking method will win on our tests
 - Whether we will reach the target of 18
 - How Folio handles a filing from outside the 10
-- Whether the service allowance covers every planned experiment
+- Whether 5 million tokens a month covers all four experiments. We measure the first set to find out
+- Whether the heading rule works on styles other than Medallion and Armadale
+- Whether the text around a table helps parent-child, and by how much
+- Whether scope in the label is enough for search to tell two almost identical statements apart
+- Whether the unit rule works on tables we have not tested
+- Whether another embedding model would do better
 
-The plan and experiments will answer these.
+Building and the experiments should answer most of these. The last one stays open, because this pilot does not compare models.

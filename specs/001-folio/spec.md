@@ -53,6 +53,13 @@ without its heading, period, unit or scope is incomplete evidence.
   because search cannot work without it. They are listed in the data sent.
 - Q: How is a filing added by mistake removed? (OQ-9) → A: Out of the pilot. Engineering removes it on request and
   the removal is recorded.
+- Q: What if one table correctly uses several units? → A: The label lists every unit found, and each row or column
+  keeps its own. Only a real conflict is flagged, where two units claim the same figure. An unclear unit is "not
+  stated".
+- Q: Is scope part of the searched text? → A: Yes, when the filing states Consolidated or Company. If it does not,
+  the scope is "not stated" and is left out of the searched text.
+- Q: Can Operations add filings without the command? → A: Yes, by uploading PDFs on the local page. The page starts
+  the same workflow as the command, which keeps working. It is built after the command workflow works.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -87,12 +94,16 @@ unit and headings are shown, and that the named page in the PDF holds the same f
 7. **Given** an earlier search, **When** the analyst reopens it, **Then** they see its question and results
    and can continue from there. If the filing has since been processed with new settings, the results may
    differ.
+8. **Given** a table that holds thousands, percentages and per-share amounts, **When** a figure from it is shown,
+   **Then** it has the unit of its own row or column, and the table is not flagged for having several units.
+9. **Given** two almost identical statements, one Consolidated and one Company, **When** either appears in the
+   results, **Then** its own scope is shown.
 
 ---
 
 ### User Story 2 - Add a new filing (Priority: P2)
 
-Research Operations adds a PDF and runs one documented workflow. Folio sorts the filing by its content,
+Research Operations adds a PDF, by command or on the local page, and runs one documented workflow. Folio sorts the filing by its content,
 processes it, and shows what succeeded, was skipped, failed or needs review. No code or notebook is edited.
 
 **Why this priority**: Analysts can only search filings that Operations can add, and the desk cannot wait for
@@ -113,6 +124,14 @@ supplied filings and can say what happened to it.
    skipped, failed or needing review.
 5. **Given** a PDF in which half the pages or fewer have no text, **When** the workflow runs, **Then** it is
    processed and each page without text is flagged.
+6. **Given** one or more PDFs, **When** Operations uploads them on the local page and presses Process, **Then** they
+   see the progress and the result for each file, with the reason for a failure or review.
+7. **Given** the same filing and settings version, **When** it is added on the page or by the command, **Then** the
+   result is the same.
+8. **Given** a file that is not a PDF or is over the size limit, **When** it is uploaded, **Then** it is not saved,
+   and it shows as failed with the reason.
+9. **Given** an upload with the same name as a file already in the intake folder, **When** it is saved, **Then** the
+   existing file is unchanged.
 
 ---
 
@@ -195,7 +214,8 @@ flags and find the page and reason for each doubtful table.
 
 Operations and reviewers can use one simple page to see searches, runs, flags and failures.
 
-**Why this priority**: It is convenient, but the same records must be readable without it.
+**Why this priority**: It is convenient, but the same records must be readable without it. Runs, flags and failures
+are now part of the required local page (FR-071). Only the list of searches stays optional.
 
 **Independent Test**: Open the page after one search, one successful run and one failed run, and find all three.
 
@@ -224,6 +244,12 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 | Figure with a missing currency or scope | It is shown as "not stated". This alone is not flagged. |
 | Upload that stops halfway | The file shows as failed. Its stored passages stay searchable, with a warning, until the retry. |
 | Question the filings cannot answer | The three closest passages appear with the standard notice. |
+| Table that correctly uses several units | Each row or column keeps its own unit. Not flagged for this. |
+| Two units that claim the same figure | The table is flagged with the reason. |
+| Uploaded file that is not a PDF, or is over the size limit | Not saved. Shown as failed with the reason. |
+| Uploaded file with the same name as an existing file | Saved under a new name. The existing file is unchanged. |
+| A run is started while another is in progress | It does not start. Folio says that a run is in progress. |
+| The page is closed during a run | The run continues. Its result is shown when the page is opened again. |
 
 ## Requirements *(mandatory)*
 
@@ -379,13 +405,37 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
   numbers in it. If it does, it MUST tell the user and save only the masked version in the search history, in
   place of the question typed (FR-021).
 
+**Units and scope** (added after the plan review)
+
+- **FR-065**: When a table uses several units, its label MUST list every unit found, and each row or column MUST keep
+  its own unit, taken from its heading, its row name or the signs in its cells. The table's main unit MUST NOT be
+  applied to a row or column that shows a different one. A table MUST be flagged for its units only when two units
+  claim the same figure. A figure whose unit is unclear MUST show "not stated".
+- **FR-066**: When the filing states that a statement is Consolidated or Company, that scope MUST be part of the
+  label that is searched. When it does not, the scope MUST be stored as "not stated", MUST be left out of the
+  searched text, and MUST NOT be guessed.
+
+**Adding filings on the local page** (added after the plan review)
+
+- **FR-067**: Operations MUST be able to upload one or more PDFs on the local page, press Process, and see the
+  progress and the result for each file: succeeded, skipped, failed or needs review, with the reason.
+- **FR-068**: The page MUST save uploaded files to the intake folder and start the same workflow as the command.
+  There MUST NOT be a second pipeline, and the command MUST keep working.
+- **FR-069**: The page MUST accept only files whose content is a PDF and whose size is within the limit set in the
+  plan. Any other file MUST NOT be saved, MUST show as failed with the reason, and MUST be recorded.
+- **FR-070**: The page MUST clean each file name before saving, MUST record the original name, and MUST NOT overwrite
+  an existing file.
+- **FR-071**: The local page MUST have three areas: Add filings, Search, and Status and flags. It MUST be clean and
+  consistent, and use plain wording.
+- **FR-072**: Only one run MUST be in progress at a time, whether it was started on the page or by the command.
+
 ### Key Entities
 
 - **Filing**: a company's PDF. Has a file ID based on its content, file name, company, period, filing date (or
   "not stated"), type and status.
 - **Passage record**: original text, added labels kept separately, source pages, its filing and its settings
   version.
-- **Table**: title, row and column headings, units, periods, footnotes and all pages it covers. May be flagged.
+- **Table**: title, row and column headings, the unit of each row or column, scope, periods, footnotes and all pages it covers. May be flagged.
 - **Flag**: a page, a reason and the filing or table it concerns.
 - **Filing run**: one attempt to process a file, with its settings version, start time, result and any failure
   reason.
@@ -426,6 +476,17 @@ Operations and reviewers can use one simple page to see searches, runs, flags an
 - **SC-012**: Every AI model in use appears in the model list.
 - **SC-013**: All ten tests listed under FR-058 pass.
 
+**Units, scope and uploads**
+
+- **SC-014**: In a test table with several units, every figure shows its own unit and the table is not flagged for its
+  units. In a test table with a real conflict, it is flagged.
+- **SC-015**: For two test statements that differ only in scope, each passage has the correct scope in its searched
+  label. With no scope stated, the searched label has none.
+- **SC-016**: The same file added on the page and by the command gives the same result, and the second run adds zero
+  passage records.
+- **SC-017**: In tests, no upload overwrites an existing file, and no file that is not a PDF or is over the size limit
+  is saved.
+
 **Measures**: Hit Rate@3 asks whether at least one relevant passage is in the top three. Completeness asks
 whether the three together hold every value, period, unit and context needed. Source accuracy asks whether the
 company, file name and physical page are correct.
@@ -436,7 +497,7 @@ company, file name and physical page are correct.
 
 - The pilot covers the 10 supplied Phase 1 PDFs, including text and tables, and PDFs that Operations adds later.
 - Not in the pilot: chatbot, generated answers, hybrid search, reranking, images, comparing embedding models,
-  separate user roles, budget alerts, and recording a review decision.
+  separate user roles, logins, hosting on a server, budget alerts, and recording a review decision.
 - Staff cannot remove a filing themselves in the pilot. They ask Engineering to remove it.
 - Reading scanned pages, other languages and production integrations need approval first.
 
@@ -457,6 +518,7 @@ company, file name and physical page are correct.
   and its results carry a warning.
 - After a filing is processed with new settings, an earlier search may not show the same results.
 - After a failed update with new settings, an analyst may see the same passage twice until the retry.
+- The local page has no login. Anyone who can use this computer can add filings and search.
 - Names and other personal details in typed questions are not detected. Filing text is not masked, because the
   source never changes.
 

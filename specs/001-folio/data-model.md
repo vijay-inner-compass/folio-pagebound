@@ -9,7 +9,7 @@ All local data stays outside the repository.
 | Field | Rule |
 |---|---|
 | file ID | From the file's content, so a new name gives the same ID |
-| file names | Every name it was added under |
+| file names | Every name it was added under. For an upload, the original name and the cleaned name |
 | company, period, filing date | As found. A missing filing date is "not stated" |
 | type | From the recognition rules, or "unknown" |
 | status | See below |
@@ -29,13 +29,15 @@ skipped run does not change the status. `succeeded` requires sent = confirmed.
 | pages | Every physical page, including heading and footnote pages |
 | section path | Main heading and sub-heading |
 | heading level | Main, sub or unclear, and what it was based on: numbering, position or font |
+| units, scope | Every unit found, and Consolidated, Company or "not stated". Scope is in the embedded text only when stated |
 | contains a figure | If yes, currency, unit and scope must be shown, or "not stated" |
 | part number | When a table or a long text section is split |
 | table ID, `has_footnotes`, footnote page | Tables only |
 | parent ID | Parent-child only. Points to a sub-section |
 
 ## Table
-Title, row and column headings, periods, unit and where it was found, currency, scope, footnotes, all pages, parser
+Title, row and column headings, periods, the main unit, the unit of each row or column and where it was found, currency,
+scope and where it was found, footnotes, all pages, parser
 used, and both readings when the fallback ran. Values keep brackets and signs as printed. Analysts see the fallback's reading, flagged, or
 Docling's if the fallback failed or is also doubtful.
 
@@ -49,7 +51,7 @@ Filing, page, table ID if any, and one reason:
 - heading mixes years or amounts
 - number missing from the extracted text
 - column headings or period missing
-- units disagree
+- two units claim the same figure
 - unclear link between pages
 - page without text
 
@@ -59,6 +61,7 @@ A flag is never removed by the fallback parser.
 | Record | Fields |
 |---|---|
 | Filing run | File ID, settings version, start time, processing time, result, failure reason |
+| Refused upload | Original file name, time, reason. The file itself is not kept |
 | Model call | Model, purpose, time, tokens, success |
 | Upload | File ID, settings version, sent, confirmed |
 | Removal | File ID, time, who asked |

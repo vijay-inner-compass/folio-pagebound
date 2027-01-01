@@ -3,7 +3,7 @@
 **Date**: 2027-01-01 | **Plan**: [plan.md](./plan.md)
 
 Service facts come from Pinecone and Docling documentation, found by web search on 2027-01-01. Check them again
-when building starts, because limits change. Undecided points are in the plan's open questions, not here.
+when building starts, because limits change. All plan questions are answered in the plan.
 Filings are in English only.
 
 ## Decided by Vijay Kulkarni
@@ -64,6 +64,13 @@ Filings are in English only.
 - **Decision**: compare each Docling table with page text read by pdfplumber.
 - **Rationale**: a check that uses the same reading would miss the same mistakes.
 - **Limit**: if the text inside the PDF is wrong, both will be wrong. This goes in the list of known weaknesses.
+
+### PDF upload on the local page
+- **Decision**: Folio checks the file's content itself, cleans the name, and saves the file to the intake folder.
+- **Rationale**: a file name does not prove that a file is a PDF.
+- **Also**: Streamlit allows 200 MB per file by default, and the limit can be changed. Folio sets it to 50 MB (Q21).
+  The largest supplied filing is 1.6 MB.
+- Source: [file uploader](https://docs.streamlit.io/develop/api-reference/widgets/st.file_uploader)
 
 ## AI model list (FR-046)
 
