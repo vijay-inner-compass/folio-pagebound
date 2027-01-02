@@ -158,6 +158,8 @@ Which chunking method and labels should Folio use for analysts?
 | Docling reads first, and pdfplumber is the fallback | Docling read 8 of 12 checked values correctly, and pdfplumber 4 | 2 January 2027 |
 | Merged table rows are split, always with a flag | It worked on the test page and harmed no other page | 2 January 2027 |
 | Shaded tables are not repaired | The fix failed on its test page and harmed three others | 2 January 2027 |
+| The sample passages are approved | Vijay Kulkarni read 45 passages from 3 filings. The first reading led to five changes, and the new samples were approved | 2 January 2027 |
+| Experiment uploads may run before the evidence is marked | An upload shows no results. All 25 questions must be marked before any search or score | 2 January 2027 |
 | The parsing settings are final | The samples and the experiments must use the same rules | 2 January 2027 |
 | `llama-text-embed-v2` turns text into numbers | It takes the largest tables, by estimate, and keeps filings in one outside service. It was not compared with other models | 1 January 2027 |
 | A person confirms a company that Folio cannot find | Every result must name its company, and a guess could be wrong | 1 January 2027 |

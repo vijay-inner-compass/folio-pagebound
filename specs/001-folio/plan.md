@@ -284,10 +284,13 @@ default, so the plan sets it to return an error instead.
   sub-section, nothing extra is fetched, but it is counted.
 - Parent-child has an official score on the sub-section shown, and a second score on the child alone.
 - **Upload and scoring are separate.** Uploading is preparation: it searches nothing and gives no result. It may run once
-  the parser and heading rule are settled and the five quick-check questions are marked. An experiment starts with its
-  first search. No search or scoring until all 25 answerable questions are marked.
+  the parser and heading rule are settled and the samples are approved. An experiment starts with its first search.
+  - **Decided by Vijay on 2027-01-02:** uploads may run before any evidence is marked, because an upload shows no results.
+    This replaces the earlier condition that the five quick-check questions are marked first.
+  - **Unchanged:** all 25 answerable questions must be marked before any search or score.
 - **Sample check before any experiment upload**: Vijay reads 5 passages from each of 3 filings for each chunking method
-  on this computer, and approves the upload. It uses no search and no tokens.
+  on this computer, and approves the upload. It uses no search and no tokens. **Approved by Vijay on 2027-01-02**, after five
+  changes, for the settings versions `63e04d2d32` (E1), `5427c45049` (E2), `4103cc2c36` (E3) and `3eda72c5ff` (E4).
 - A quick check on five questions comes first. Then all 30 are run in every experiment: 25 scored by program, 5
   reviewed by hand. Vijay runs these himself, because the programs open the question files and marked evidence.
 - Reported: evidence completeness, Hit Rate@3, source-page accuracy, misleading matches, processing time, tokens,
@@ -483,9 +486,9 @@ Each step ends with something Vijay can check. Tasks come later, from `/speckit-
 4. From the evening of 1 January 2027, Vijay checks the golden dataset against the filings by hand, and marks the exact
    evidence text, pages, periods, units and stated scope. The five quick-check questions come first. It is kept in
    `data/evidence/`, which Git ignores. Any golden answer in doubt is recorded.
-5. Once step 2 is finished and the five are marked, Vijay confirms the company of any filing in which Folio found none
-   (FR-073). Then he uploads E1, in several runs if needed, and reports its total
-   tokens and time. Then he uploads E2, E3 and E4. This may run while he marks the other evidence. Nothing is searched.
+5. Once step 2 is finished, Vijay confirms the company of any filing in which Folio found none (FR-073) and approves the
+   samples. Then he uploads E1, in several runs if needed, and reports its total
+   tokens and time. Then he uploads E2, E3 and E4. This may run before or while he marks the evidence (Q24). Nothing is searched.
 6. After all 25 questions are marked, Vijay runs the quick check and scores E1 to E4. Compare the results and choose a
    default.
 7. Local page (upload, search, status and flags). It is built only after the command workflow in step 3 works, and may
@@ -521,7 +524,7 @@ Answered by Vijay Kulkarni on 2027-01-01.
 | Q21 | Size limit for one uploaded PDF | 50 MB. The largest supplied filing is 1.6 MB |
 | Q22 | Records made before a setup is approved | A `trial` namespace, with "Not approved yet" on the page |
 | Q23 | Start the command workflow before the parser comparison is finished? | Yes. The comparison still finishes before the E1 upload |
-| Q24 | Upload the experiments while evidence is being marked? | Yes, once the parser and heading rule are settled and the five quick-check questions are marked. No search or scoring until all 25 are marked |
+| Q24 | Upload the experiments while evidence is being marked? | Yes, and also before any is marked, because an upload shows no results (decided by Vijay on 2027-01-02). The parser and heading rule must be settled and the samples approved. No search or scoring until all 25 are marked |
 | Q25 | Question IDs in the report | Only for incomplete answers |
 | Q26 | More blocked paths | `data/intake/`, `data/live/`, `data/experiments/` and `.env` |
 | Q27 | Company that Folio cannot find | A person confirms it with one command (FR-073). Decided by Vijay on 1 January 2027, with the details in section 4 |

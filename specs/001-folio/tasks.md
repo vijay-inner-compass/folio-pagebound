@@ -47,7 +47,8 @@ Phase 10. Phase 11 is the deletion after the assessment.
 - **The assistant must not open** `data/golden/`, `data/questions/`, `data/evidence/`, `data/experiments/` or
   `data/live/`, or run a script that does.
 - **No search or scoring of real filings until all 25 answerable questions are marked** (T061), so that results cannot
-  influence the evidence. Uploads may run before that. Offline tests are not affected.
+  influence the evidence. Uploads may run before any evidence is marked, because an upload shows no results (decided by Vijay on
+  2027-01-02). Offline tests are not affected.
 - Write each test first and see it fail. Commit only when Vijay asks.
 
 **Code and documentation** (added by Vijay on 2027-01-01)
@@ -276,10 +277,12 @@ builds Phases 3 to 7.
 - [X] T063 [US4] Create `src/folio/evaluation/score.py`: hit, completeness, source accuracy, misleading matches, and the child-only score (`data-model.md` Golden question and score). REF scores by other rules, so follow the contract. **Reused (REF `score.py`) · AI 1 min**
 - [X] T064 [US4] Create `src/folio/evaluation/experiments.py` and add two separate commands to `src/folio/cli.py`. `folio experiment` only uploads, from the setups in `config/experiments.json` and with the lock from T034: a namespace for each experiment, runs that continue, and chunk counts, sizes, time and tokens. `folio experiment --samples` saves the passages for T089 on this computer and sends nothing. It picks them by a fixed rule, not by the questions, shows the added labels separately, and says so if a filing has no footnote or no section over two pages. Both commands use the confirmed companies from T091. `folio experiment --samples` checks every filing first, lists those without a company and records them as needing review, and `folio experiment` does not start while one is missing, so that every experiment holds the same filings. `folio experiment` refuses to upload until Vijay has approved the samples for the current settings version. `folio score` searches and scores. It refuses to start until all 25 questions are marked and every filing in that experiment is complete. Full output goes to `data/experiments/`. The screen shows only totals and the IDs of incomplete questions. It adds the cause of each after T070 (FR-031). Test every refusal, and that saving samples calls nothing outside, in `tests/test_experiments.py`. **Reused (REF `experiments.py`, `evaluate.py`) · AI 3 min**
 
-**Uploading. May run while Vijay marks evidence, once T053 to T056 are finished, the first five questions are marked and the sample passages are approved**
+**Uploading. May run before or while Vijay marks evidence, once T053 to T056 are finished and the sample passages are approved**
 
-- [ ] T092 [US4] **Before T089 and any experiment upload**, confirm the company of BCB and Incyte with `folio confirm`, after checking each PDF. `folio experiment --samples` lists them first and sends nothing. Needs T064 and T091. Make the samples again afterwards (FR-073). **Hand · 2 Jan · 5 min**
-- [ ] T089 [US4] **Before any experiment upload**, save and read the sample passages in `artifacts/samples/`: 5 passages from each of 3 filings for each of the three chunking methods, 45 in all, made by T064. For each filing and method they include a table, a footnote and a section that runs over two pages. Compare them with the PDF pages: nothing lost or mixed, headings, units and signs kept, pages correct. Then approve the upload. If something is wrong, it is fixed and the samples are made again. No search, no Pinecone call and no tokens. Needs T057 to T059 and T092. *First reading on 2027-01-02: not approved. Vijay found five faults; they were changed the same day, and new samples wait for a second reading.* **Hand · 2 Jan · 10 min**
+Decided by Vijay on 2027-01-02: no question needs to be marked before an upload, because an upload shows no results. All 25 must still be marked before any search or score (T061).
+
+- [X] T092 [US4] **Before T089 and any experiment upload**, confirm the company of BCB and Incyte with `folio confirm`, after checking each PDF. `folio experiment --samples` lists them first and sends nothing. Needs T064 and T091. Make the samples again afterwards (FR-073). **Hand · 2 Jan · 5 min**
+- [X] T089 [US4] **Before any experiment upload**, save and read the sample passages in `artifacts/samples/`: 5 passages from each of 3 filings for each of the three chunking methods, 45 in all, made by T064. For each filing and method they include a table, a footnote and a section that runs over two pages. Compare them with the PDF pages: nothing lost or mixed, headings, units and signs kept, pages correct. Then approve the upload. If something is wrong, it is fixed and the samples are made again. No search, no Pinecone call and no tokens. Needs T057 to T059 and T092. *First reading on 2027-01-02: not approved. Vijay found five faults; they were changed the same day, and new samples were made. **Approved by Vijay on 2027-01-02** for the settings versions `63e04d2d32`, `5427c45049`, `4103cc2c36` and `3eda72c5ff`, recorded in `config/settings.json`.* **Hand · 2 Jan · 10 min**
 - [ ] T065 [US4] Upload E1 with `folio experiment` until every filing is complete. Do not search. Share the total tokens and time, then set the new token limit in `config/settings.json`. **Hand · 2 Jan · 5 min, plus computer**
 - [ ] T066 [US4] Upload E2, E3 and E4 with `folio experiment`, one after another. Do not search. Needs T058 and T059. **Hand · 2 Jan · 5 min, plus computer**
 
@@ -303,11 +306,13 @@ builds Phases 3 to 7.
 - [ ] T073 Copy the 10 PDFs from `data/filings/` to `data/intake/`, then run `folio run` with the approved setup. It fills the `live` namespace from the saved embeddings. Record the time for each filing (FR-006) in `Docs/operating-guide.md`. **Hand · 3 Jan · 5 min, plus computer**
 - [X] T074 [P] Write `Docs/classification-and-configuration.md`: the filing types, how each is recognised, its settings, and why. **New · AI 1 min**
 - [ ] T075 [P] Complete `Docs/parsing-and-chunking-report.md`, keeping Vijay's own notes from T053 and T055: both parsers on the same pages, the two failures with file name and page number only, the fixes, the three chunking methods, and rejected options. **New · AI 1 min**
+  - Written on 2027-01-02. Still open: Vijay's own explanation of the heading rule (T053) and the scores.
 - [X] T076 [P] Write `Docs/ingestion-pipeline.md`: the 8 steps, rerun and retry, and where the code and tests are. **New · AI 1 min**
 - [ ] T077 Write `Docs/retrieval-evaluation-report.md` from the totals and causes that Vijay shares: all four experiments, with and without labels, tokens, time, misleading matches and rejected options (SC-003, SC-004). Include every disclosure in plan section 9. List question IDs only for incomplete answers, so the list does not show which questions have no answer. **New · AI 1 min**
 - [X] T078 [P] Write `Docs/operating-guide.md` with the decision memo: adding filings, results, retry, confirming a company, messages, replacing a leaked key, records, and the 6 pm cut-off. Finish `Docs/known-weaknesses.md` (FR-001, FR-045, FR-050). **New · AI 1 min**
 - [X] T079 [P] Write `Docs/ai-model-list.md`: each model, its purpose, where it runs and what it receives, and each outside service. State that no model writes, explains or judges a figure (FR-043, FR-046, FR-047, SC-012). **New · AI 1 min**
 - [ ] T080 Update `README.md`: install, run, results, and the disclosures in plan section 9, including who finished the heading rule. Update `Docs/decision-journey.md` with what happened in the build. **New · AI 1 min**
+  - Written on 2027-01-02. Still open: the scores, the chosen setup, and a check of the README after T053.
 - [ ] T081 Read and correct the reports in `Docs/` and the README. They go out under your name. Check that all five deliverables are there (FR-051). 6 documents at 5 min. **Hand · 3 Jan · 30 min**
 - [ ] T082 Search only the files tracked by Git, and the Git history, for keys, PDFs and question files. Do not search the whole folder, because that would open `data/golden/`, `data/questions/` and `data/evidence/`. Run all tests with the internet off, and record the result in `README.md` (FR-042, SC-011, SC-013). Searching the logs in `data/live/` is part of T083. **New · AI 1 min**
 - [ ] T083 Do the rest of `quickstart.md` by hand, including a search of the logs in `data/live/` for your key. Choose an unseen public filing in English and do not show it to the assistant (SC-008). **Hand · 3 Jan · 15 min**
@@ -405,9 +410,8 @@ flowchart LR
 - **US2 on the page** needs US3. Its page frame (T036) is also used by US1 and US5.
 - **US1** needs stored filings and T036.
 - **US5** needs US1, because a trace starts from a result.
-- **US4 uploads** (T065, T066) need T030, T053 to T059, the first five questions marked, the companies
-  confirmed (T092) and the samples approved (T089). A later parser or heading
-  change would mean uploading again. The uploads and `folio run` share one lock.
+- **US4 uploads** (T065, T066) need T030, T053 to T059, the companies confirmed (T092) and the samples
+  approved (T089). They do not need marked evidence. A later parser or heading change would mean uploading again. The uploads and `folio run` share one lock.
 - **US4 search and scoring** (T067) need the uploads and all 25 questions marked (T061). T060 comes before T061.
 - **US6** is optional. It needs US1, US5 and the AI model list (T079).
 

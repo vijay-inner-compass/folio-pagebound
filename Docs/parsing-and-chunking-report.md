@@ -1,6 +1,12 @@
 # Parsing and chunking report
 
-This report is not finished. T075 completes it. Pages are physical PDF pages. No figures from the filings are given here.
+This report explains how Folio reads a filing and cuts it into passages, what was compared, and what was rejected. Pages are
+physical PDF pages. No figures from the filings are given here.
+
+**Status on 2 January 2027.** Two parts are still to be added:
+
+- Vijay Kulkarni's own explanation of the heading rule
+- the scores of the chunking methods, after all 25 answerable questions are marked
 
 ## The heading rule (T053)
 
@@ -35,6 +41,7 @@ flag; a fix that fails on its test page or harms another page is undone.
 
 | | Failure 1 | Failure 2 |
 |---|---|---|
+| File | `Wheeler_REIT_Annual_Report.pdf` | `Weis_Markets_Financial_Research_Extract_source_pages_13-43.pdf` |
 | Shown on | Wheeler 69 | Weis 4 |
 | What goes wrong | Docling merges printed rows, so several amounts share one cell | pdfplumber reads each shaded row as a table of its own, without headings |
 | Fix tried | Split the row into its printed lines, if every word and number fits | Join the shaded rows into one table |
@@ -91,6 +98,42 @@ that the exception names. It changed 320 figures in 22 tables. Most had a wrong 
 Vijay's rule was to undo the fix if it makes any correct unit wrong. The pages are listed in the
 [known weaknesses](known-weaknesses.md).
 
+**Approval.** Vijay Kulkarni approved the new samples on 2 January 2027, for the four settings versions in the table below. The
+settings are frozen until the experiments are done. Anything found later is recorded as a known weakness.
+
+## The three chunking methods
+
+A filing is too long to search as one text, so it is cut into passages. Each method cuts it in another way.
+
+| | Even-sized | Structure-aware | Parent-child |
+|---|---|---|---|
+| A new passage starts | After 512 tokens, with 64 tokens repeated | At each heading or table | At each paragraph or table |
+| Small pieces, under 50 tokens | Not treated apart | Joined, but only under the same main heading | Not joined |
+| Tables | Can be cut | Kept whole | Kept whole |
+| What is searched | The passage | The passage | One paragraph or table |
+| What the reader sees | The same passage | The same passage | The sub-section around it, up to 2,048 tokens |
+| Strength | Simple, and the baseline to compare with | A table keeps its headings, units and footnotes | Exact search, with more text around the result |
+| Cost | A figure can lose its headings | More passages, of very different sizes | Most passages, and the most text to read |
+
+Structure-aware and parent-child share these rules:
+
+- **Tables** are split only if they are too large for the embedding model, and then by rows. Each part repeats the headings and
+  keeps the footnotes that its rows use.
+- **Long text** is split between paragraphs, and a single long paragraph between sentences.
+- **A heading with an unclear level** starts a new passage, and nothing is joined across it.
+- **Table passages are the same** in both methods, so the scores differ only through the text and what is shown.
+
+Labels such as company, period, unit and section are added to each passage and kept apart from the original text.
+
+**The four experiments.** Each changes one thing, so that its effect can be seen:
+
+| Experiment | Method | Labels searched | Settings version | Complete evidence, of 25 |
+|---|---|---|---|---|
+| E1 | Even-sized | No | `63e04d2d32` | To be added |
+| E2 | Even-sized | Yes | `5427c45049` | To be added |
+| E3 | Structure-aware | Yes | `4103cc2c36` | To be added |
+| E4 | Parent-child | Yes | `3eda72c5ff` | To be added |
+
 **Tokens shown to the reader**, as Folio estimates them, without labels. Each passage that a search can find counts once:
 
 | Method | Passages | Average | Largest |
@@ -101,3 +144,20 @@ Vijay's rule was to undo the fix if it makes any correct unit wrong. The pages a
 | Parent-child before the limit | 5,864 | 1,294 | 7,671 |
 
 With the limit, 1,185 of the 5,864 pieces show only a part of their sub-section.
+
+## Rejected options
+
+| Option | Why it was rejected |
+|---|---|
+| An online parser | Filing text may go only to Pinecone (rule IX) |
+| pdfplumber as the default parser | It read 4 of the 12 checked values correctly, and Docling read 8 |
+| Reading text from pictures (OCR) | Outside the pilot. Pages without text are flagged |
+| Correcting a doubtful table without saying so | A wrong repair looks the same as a right one. Split rows are always flagged |
+| Joining the shaded rows of a table | It failed on its test page and harmed three other pages |
+| Joining tables on two pages because they look alike | It would be a guess. Folio needs a repeated title or the word "continued" |
+| "Not stated" for more unclear units | It took the correct unit from six figures |
+| Semantic chunking | It cuts where the topic changes between sentences, and tables have few sentences |
+| Showing the whole sub-section, however long | The longest had 7,671 tokens, too much to check quickly |
+| Joining small pieces across an unclear heading | Text from two sections could be mixed |
+
+The chosen chunking method, and why the others were not chosen: to be added after scoring.

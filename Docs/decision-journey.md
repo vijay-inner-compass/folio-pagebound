@@ -1,8 +1,8 @@
-# Decision journey: constitution, spec and plan
+# Decision journey: constitution, spec, plan and build
 
-**Purpose:** to explain how the constitution, spec and plan were reached, and why each main decision was made. Use it to prepare for the demo questions.
+**Purpose:** to explain how the constitution, spec and plan were reached, what happened in the build, and why each main decision was made. Use it to prepare for the demo questions.
 
-**Status on 2027-01-01:** constitution v1.2.0 with 11 rules; spec with 72 requirements and 17 success criteria; plan approved, with all 26 plan questions answered. Tasks, code and experiments come next, so this document contains no results from Folio Pagebound itself.
+**Status on 2027-01-02:** the plan is approved, and Folio is built: the commands, the local page and the parser check. The sample passages are approved, and the uploads for the experiments have started. Scores: to be added. Sections 1 to 9 describe the thinking before the build. Section 12 describes the build.
 
 **Where the numbers come from:** figures marked † come from an earlier reference build on the same 10 filings. They helped us write the requirements. They are not results of this project.
 
@@ -20,7 +20,10 @@ flowchart LR
   G --> H[Plan review]
   H -->|gaps found| G
   H -->|rule IX conflict| C
-  H --> I[Tasks: next step]
+  H --> I[Tasks]
+  I --> J[Build and parser check]
+  J --> K[Samples approved, uploads]
+  K --> L[Scores and choice: to be added]
 ```
 
 | Step | Question we asked | Output |
@@ -275,17 +278,17 @@ Points 13 and 14 also changed the [scoring rules](../specs/001-folio/contracts/s
 
 ## 10. What we do not know yet
 
-- Which parser and chunking method will win on our tests
+- Which chunking method will win on our tests. The parser question is answered: Docling (section 12)
 - Whether we will reach the target of 18
 - How Folio handles a filing from outside the 10
 - Whether 5 million tokens a month covers all four experiments. We measure the first set to find out
-- Whether the heading rule works on styles other than Medallion and Armadale
+- How often the heading rule is right on other styles. It passes all 12 checked headings, but leaves about one heading in eight "level unclear"
 - Whether the text around a table helps parent-child, and by how much
 - Whether scope in the label is enough for search to tell two almost identical statements apart
-- Whether the unit rule works on tables we have not tested
+- How often the unit rule is wrong on new filings. On the 10 filings we know pages where it is wrong, and they are listed in the [known weaknesses](known-weaknesses.md)
 - Whether another embedding model would do better
 
-Building and the experiments should answer most of these. The last one stays open, because this pilot does not compare models.
+The experiments should answer some of these. The last one stays open, because this pilot does not compare models.
 
 ## 11. Mistakes and gaps, and who caught them
 
@@ -319,6 +322,7 @@ AI assistants helped to write the rules, the plan and the code. One helped with 
 | 12 | The same assistant tried to open a blocked folder again | A safety check in the tool stopped it | Nothing was read | Vijay was asked to disconnect that project from the chat |
 | 13 | On 2 January 2027 at 15:59, a new test written by an assistant ran on the real trial area. One line in it, meant to undo one change, also removed the temporary folders, the stand-in for Pinecone and the internet block | The assistant noticed when the test failed, and reported it. Vijay confirmed it in the records | The passages of two filings, Armadale and Weis, were replaced in the trial area with passages made with test settings (version 71bacfa923). Vijay had said not to call Pinecone | Vijay repaired both filings with `folio run`. The test was corrected. A test can no longer lift the internet block or get the key back, and `tests/test_safety.py` checks this |
 | 14 | Folio took a heading for a repeated page header if the same words stood on three pages, wherever they stood. Real headings were skipped, and the pages after them kept the name of the section before | Found by Vijay when reading the samples | On BCB 22 to 28, the tables about the allowance for loan losses were labelled "Related-Party Loans". The same fault was in 6 of the 10 filings, 17 headings in all. All tests had passed | A heading is a page header only in nearly the same place, at the top or bottom of the page, on at least three pages. Tests with made-up filings check this, and new samples were made |
+| 15 | In a table "in thousands, except per share data", the exception was taken as the unit of every figure | The assistant, while it checked the changes after number 14 | Units were wrong in 26 of the 461 tables | The main unit and its exceptions are kept apart, with tests. Some units are still wrong, and are listed as known weaknesses |
 
 ### What we learned
 
@@ -332,3 +336,30 @@ AI assistants helped to write the rules, the plan and the code. One helped with 
 **Our working rule:** the assistant may write the code, but it does not decide alone what "correct" means. We write that down, someone else checks it, and we test it with cases nobody planned for. Before approving, we ask what happens to the client if it is wrong.
 
 **What we cannot claim:** that this way of working reduced mistakes by any amount. We have no version built without it to compare with.
+
+## 12. What happened in the build
+
+| Point | What we expected | What happened | What we decided |
+|---|---|---|---|
+| Order of the build | The command first, then the page | The command was built and tested with made-up filings first. After the page was built, Vijay checked a stopped upload and its retry with a real filing | The page starts the same workflow as the command |
+| Parser | Docling first, to be confirmed | Docling read 8 of 12 checked values correctly, and pdfplumber 4 | Docling is the default, and pdfplumber is the fallback |
+| Heading rule | Vijay writes it | Vijay decided that an assistant writes it. It passes all 12 checked headings | Vijay reviews it and explains it in their own words: to be added |
+| Merged rows (found on Wheeler 69) | One attempt to fix it | It worked on its test page and on three others, but not on Wheeler 69 itself | Kept, always with a flag. Wheeler 69 is a known weakness |
+| Shaded tables (found on Weis 4) | One attempt to fix it | It failed on its test page and harmed three other pages | Undone. A known weakness |
+| Samples | Read once, then approved | The first reading found five faults that the tests had missed | Five changes, one attempt each, and then new samples |
+| Long sub-sections | Parent-child shows the whole sub-section | The longest had 7,671 tokens | At most 2,048 tokens are shown, around the piece that was found |
+| Units with an exception | Covered by the unit rule | Wrong in 26 tables | Corrected before the samples were approved |
+| A further unit fix | More units become right | Most did, but six correct figures lost their unit | Undone, because the rule was that no correct unit may become wrong |
+| Changes after that | More small corrections | Every change alters the settings version, and the samples must then be read again | Settings frozen until the experiments are done. New findings become known weaknesses |
+| Uploads | After the first five questions are marked | An upload shows no results, so it cannot influence the evidence | Uploads may run before any question is marked. All 25 must be marked before any search or score |
+
+Vijay approved the samples on 2 January 2027, for the settings versions of all four experiments.
+
+**What the build taught us**
+
+- **Reading beats counting.** All tests had passed when Vijay found the heading fault by reading the samples.
+- **Agree on the limit before the work.** "One attempt, and undo it if it harms another page" made it easy to stop.
+- **A fix can hide a new mistake.** The undone unit fix looked better in total. Only a check of every changed figure showed the six that became worse.
+- **Write down what stays wrong.** An analyst can work with a listed weakness, but not with a hidden one.
+
+**Still to be added:** the scores of E1 to E4, the chosen setup with its trade-off, whether Vijay's prediction was right, and the tokens and time of the uploads.

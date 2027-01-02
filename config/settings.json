@@ -18,7 +18,7 @@
     "upload_megabytes": 50
   },
   "approval": null,
-  "samples_approval": null,
+   "samples_approval": {"settings_versions": ["63e04d2d32", "5427c45049", "4103cc2c36", "3eda72c5ff"], "approved_by": "Vijay Kulkarni", "date": "2027-01-02"},
   "default": {
     "parser": "docling",
     "fallback_parser": "pdfplumber",
