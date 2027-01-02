@@ -230,6 +230,11 @@ default, so the plan sets it to return an error instead.
     or $.
   - A figure with no unit of its own takes the table's main unit, from the title or the sentence just before. The main
     unit is never applied to a row or column that shows a different one.
+  - **"In thousands, except per share data"** (approved by Vijay on 2027-01-02): "in thousands" is the main unit, wherever it is
+    printed: title, column heading, first heading or sentence before. The exception is never the unit of other figures.
+  - A row is "per share" only if the row or the heading above it says so, and its figures fit. Par values, and figures inside
+    a row's name such as "4.5% notes", do not count. If that is unclear, the unit is "not stated".
+  - In such a table, a row with decimals among whole amounts is "not stated" if nothing names its unit.
   - "$" and "in thousands" belong together. One is the currency and the other the scale, so they are not a conflict.
   - **Real conflict**: two units claim the same figure, such as a row that says % under a column that says thousands,
     or a title and the sentence before it that disagree. Always flagged. If the title and the sentence disagree, the

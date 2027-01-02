@@ -80,9 +80,16 @@ Still not recognised:
   (Atreca 85). The table stays flagged. On 2 January 2027 Vijay Kulkarni decided not to try again.
 - **Heading lines can be mixed into the first row (Weis 4).** That row then has the wrong name, so a search for it may fail.
   The table is flagged.
-- **Seven statements show the unit "per share" for every figure** (ARCA 52, 53 and 54; BCB 8, 9, 11 and 18). Their column
-  headings say "in thousands, except per share data", and Folio takes the exception as the unit. **Read the unit on the PDF
-  page.** Only BCB 9 has a flag about its unit headings. Found on 2 January 2027 and not fixed yet.
+- **A ratio without a "%" sign can be shown in thousands.** This happens if the table does not say that some figures are an
+  exception, and neither the row nor the column names the unit. In the 10 filings, 16 tables are affected: BCB 3; CSG 46;
+  Incyte 44; Medallion 3, 8, 9, 10, 11, 12, 16, 33, 39, 45, 46 and 47; Weis 25. An example is "Return on average equity:
+  26.83". **Read the unit on the PDF page.** Found on 2 January 2027 and not fixed yet.
+- **An exception other than shares or percentages is not applied to its column.** Wheeler 52 says "in thousands, except monthly
+  payment", and the monthly payments are still shown in thousands.
+- **The unit of the income statement on BCB 9 is "not stated".** The parser lost the first half of "(In Thousands". The table is
+  flagged.
+- **The amount of common or preferred stock on a balance sheet is often "not stated".** The row's name holds a par value and a number of
+  shares, so Folio does not decide what the figure is.
 - **Merged rows are not always split (Wheeler 69).** Folio splits them only if every word fits. On this page Docling lost
   some currency signs, so the last three rows, with two totals, stay merged. The table is flagged. Vijay decided the same here.
 - **A heading over several columns can be cut in two (Wheeler 69).** The figures are right, but the heading of each column is

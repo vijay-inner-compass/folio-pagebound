@@ -79,6 +79,13 @@ score. Each had one attempt. The parser check gives the same results as before.
 
 Flags: 172 before and 173 after. The new one is BCB 9, "unit in the headings is not clear". No flag was removed.
 
+**Units with an exception** (approved the same day, after a fault found while checking the changes above): in "in thousands,
+except per share data", the exception was taken as the unit of every figure. The units changed in 26 of the 461 tables:
+ARCA 52, 53, 54; Armadale 41; Atreca 82, 83, 85, 103; BCB 8, 9, 11, 18; CSG 19, 34, 41; Incyte 17, 18, 21, 50; Medallion 12, 42;
+Trinity 19, 48; Weis 15; Wheeler 37, 39. Flags went from 173 to 169. Four flags "two units claim the same figure" are gone
+(ARCA 52 and 53, BCB 9 and 11), because the wrong unit had caused them. BCB 9 keeps its flag about the unit headings.
+The parser check gives the same results.
+
 **Tokens shown to the reader**, as Folio estimates them, without labels. Each passage that a search can find counts once:
 
 | Method | Passages | Average | Largest |

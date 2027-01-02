@@ -60,10 +60,10 @@ Folio has no separate manifest file. The same information is in two places:
 | Each filing: its ID, names, type, company, settings version, status and runs | The records on this computer. See them with `folio status` and `folio records` |
 
 **Settings version.** Folio makes a short code from the rules that shape a passage and from the code behind them. Any change
-gives a new version, so every passage shows which rules made it. The version is now `5030cfe8aa`.
+gives a new version, so every passage shows which rules made it. The version is now `5427c45049`.
 
-**The parsing settings are final since 2 January 2027**, by decision of Vijay Kulkarni. Ask Vijay before any change that gives a
-new version. It means that every filing is processed again, and that an approval no longer counts.
+**The parsing settings are final since 2 January 2027**, by decision of Vijay Kulkarni. Only a wrong fact
+without a flag is a reason to change them. Ask Vijay before any change that gives a new version. It means that every filing is processed again, and that an approval no longer counts.
 
 **Approval.** Until Vijay approves a version, passages go to a place called `trial`, and the page says "Not approved yet. Do not
 rely on these results."

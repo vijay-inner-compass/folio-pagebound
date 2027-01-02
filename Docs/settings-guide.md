@@ -7,7 +7,7 @@ main setting is missing from this guide.
 
 - Folio makes a **settings version** from the rules that affect passages, and from the code for those rules. A new
   version means that every filing is processed again, and new records replace the old ones.
-- **The parsing settings are final since 2 January 2027** (version `5030cfe8aa`, after five changes that Vijay approved when reading the samples). Ask Vijay Kulkarni before any change that gives a
+- **The parsing settings are final since 2 January 2027** (version `5427c45049`, after the changes that Vijay approved when reading the samples). Only a wrong fact without a flag is a reason to change them. Ask Vijay Kulkarni before any change that gives a
   new version.
 - A new version is not approved. Analysts cannot rely on it until Vijay Kulkarni approves it (FR-049).
 - `approval`, `samples_approval`, `limits`, `index` and `search` do not change the version, because they do not change any passage.
