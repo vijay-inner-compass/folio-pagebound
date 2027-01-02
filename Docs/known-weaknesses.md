@@ -80,7 +80,7 @@ Still not recognised:
   (Atreca 85). The table stays flagged. On 2 January 2027 Vijay Kulkarni decided not to try again.
 - **Heading lines can be mixed into the first row (Weis 4).** That row then has the wrong name, so a search for it may fail.
   The table is flagged.
-- **A ratio without a "%" sign can be shown in thousands.** This happens if the table does not say that some figures are an
+- **A ratio without a "%" sign, a price per share or a number of years can be shown in thousands.** This happens if the table does not say that some figures are an
   exception, and neither the row nor the column names the unit. In the 10 filings, 16 tables are affected: BCB 3; CSG 46;
   Incyte 44; Medallion 3, 8, 9, 10, 11, 12, 16, 33, 39, 45, 46 and 47; Weis 25. An example is "Return on average equity:
   26.83". **Read the unit on the PDF page.** Found on 2 January 2027 and not fixed yet.
