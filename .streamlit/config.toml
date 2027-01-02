@@ -1,0 +1,33 @@
+# The page of Folio. Start it with: folio page
+# Covers FR-044 (this computer only), FR-069 and "Page design" in the plan. The colours of a status are not here. They
+# are in src/folio/page/status_label.py, because a status must always show its word as well.
+
+[server]
+address = "127.0.0.1"      # Only this computer can open the page
+port = 8501                # Fixed, so that a second page says it is already open
+maxUploadSize = 500        # MB. Far above Folio's own limit, so that Folio refuses a large file and records it
+showEmailPrompt = false
+fileWatcherType = "none"   # The code does not change while Operations uses it
+
+[browser]
+serverAddress = "127.0.0.1"
+gatherUsageStats = false   # No usage reports to another company
+
+[client]
+showErrorDetails = "none"  # A code trace could show filing text
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#1F5F7A"
+backgroundColor = "#F6F8FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1F2937"
+linkColor = "#1F5F7A"
+grayTextColor = "#556070"
+codeTextColor = "#1F2937"
+codeBackgroundColor = "#FFFFFF"
+borderColor = "#D5DBE1"
+showWidgetBorder = true
+font = "sans-serif"
+baseFontSize = 16

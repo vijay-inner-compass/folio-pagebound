@@ -40,11 +40,14 @@ CREATE TABLE IF NOT EXISTS state (file_id TEXT, settings_version TEXT, namespace
 CREATE TABLE IF NOT EXISTS active (file_id TEXT, namespace TEXT, settings_version TEXT, PRIMARY KEY (file_id, namespace));
 CREATE TABLE IF NOT EXISTS filing_run (id INTEGER PRIMARY KEY, file_id TEXT, settings_version TEXT, namespace TEXT,
     time TEXT, seconds REAL, result TEXT, reason TEXT);
+CREATE TABLE IF NOT EXISTS run_file (run INTEGER PRIMARY KEY, batch INTEGER, name TEXT);
 CREATE TABLE IF NOT EXISTS step (run INTEGER, number INTEGER, name TEXT, state TEXT, done INTEGER, total INTEGER,
     counts TEXT, next_step TEXT, time TEXT, seconds REAL, PRIMARY KEY (run, number));
 CREATE TABLE IF NOT EXISTS passage (record_id TEXT PRIMARY KEY, file_id TEXT, settings_version TEXT, position INTEGER,
     fields TEXT);
 CREATE TABLE IF NOT EXISTS sub_section (sub_section_id TEXT PRIMARY KEY, file_id TEXT, settings_version TEXT, fields TEXT);
+CREATE TABLE IF NOT EXISTS reading (file_id TEXT, settings_version TEXT, table_id TEXT, fields TEXT,
+    PRIMARY KEY (file_id, settings_version, table_id));
 CREATE TABLE IF NOT EXISTS company_confirmation (id INTEGER PRIMARY KEY, file_id TEXT, company TEXT, page INTEGER,
     confirmed_by TEXT, time TEXT, ended TEXT);
 CREATE TABLE IF NOT EXISTS refused_upload (id INTEGER PRIMARY KEY, original_name TEXT, time TEXT, reason TEXT);
@@ -57,7 +60,7 @@ CREATE TABLE IF NOT EXISTS flag (id INTEGER PRIMARY KEY, file_id TEXT, settings_
     table_id TEXT, reason TEXT, time TEXT, UNIQUE (file_id, settings_version, page, table_id, reason));
 CREATE TABLE IF NOT EXISTS saved_embedding (key TEXT PRIMARY KEY, vector BLOB);
 """
-# The passages and sub-sections are left out, because they hold filing text and these records are shown on screen (FR-039).
+# The passages, sub-sections and readings are left out, because they hold filing text and these records are shown on screen (FR-039).
 READABLE = ("filing", "file_name", "state", "filing_run", "step", "refused_upload", "model_call", "upload", "removal",
             "flag", "company_confirmation")
 
@@ -172,6 +175,11 @@ class Records:
             "SELECT settings_version FROM state WHERE file_id = ? AND namespace = ? AND settings_version != ?",
             (file_id, namespace, settings_version))]
 
+    def places(self, file_id: str) -> list[tuple[str, str]]:
+        """Return every (settings version, namespace) that a file was processed with since it was last removed."""
+        return [tuple(row) for row in self.db.execute(
+            "SELECT settings_version, namespace FROM state WHERE file_id = ?", (file_id,))]
+
     def end_unfinished(self, first_step: str, reason: str, next_step: str) -> None:
         """Record every run that is still "processing" as failed. Call it only while no run can be in progress.
 
@@ -187,10 +195,33 @@ class Records:
 
     # --- Actions ---------------------------------------------------------
 
-    def start_run(self, file_id: str, settings_version: str, namespace: str) -> int:
-        """Record that work on a file began, and return the run's number for finish_run."""
-        return self._write("INSERT INTO filing_run (file_id, settings_version, namespace, time, result) "
-                           "VALUES (?, ?, ?, ?, 'processing')", file_id, settings_version, namespace, now())
+    def start_run(self, file_id: str, settings_version: str, namespace: str, name: str | None = None,
+                  batch: int | None = None) -> int:
+        """Record that work on a file began, and return the run's number for finish_run.
+
+        name is the file's name in this run, because two files with the same content share one ID. batch is the number
+        from new_batch. Both are in a table of their own, so that record files made earlier still work.
+        """
+        run = self._write("INSERT INTO filing_run (file_id, settings_version, namespace, time, result) "
+                          "VALUES (?, ?, ?, ?, 'processing')", file_id, settings_version, namespace, now())
+        if batch is not None:
+            self._write("INSERT INTO run_file VALUES (?, ?, ?)", run, batch, name)
+        return run
+
+    def last_batch(self) -> int:
+        """Return the number of the latest start of Folio that reached a file. 0 if there was none."""
+        return self.db.execute("SELECT COALESCE(MAX(batch), 0) FROM run_file").fetchone()[0]
+
+    def new_batch(self) -> int:
+        """Return the number for a new start of Folio, which its files then share."""
+        return self.last_batch() + 1
+
+    def latest_batch(self, namespaces: tuple[str, ...]) -> list[dict]:
+        """Return the runs of the latest start that worked in one of these namespaces, in order, each with its name."""
+        marks = ", ".join("?" * len(namespaces))
+        return [dict(row) for row in self.db.execute(
+            "SELECT filing_run.*, name FROM run_file JOIN filing_run ON id = run WHERE batch = (SELECT MAX(batch) "
+            f"FROM run_file JOIN filing_run ON id = run WHERE namespace IN ({marks})) ORDER BY run", namespaces)]
 
     def finish_run(self, run: int, result: str, reason: str | None = None, seconds: float | None = None) -> None:
         """Record how a run ended, with the reason for a failure or review."""
@@ -262,6 +293,17 @@ class Records:
         row = self.db.execute("SELECT fields FROM sub_section WHERE sub_section_id = ?", (found["parent_id"],)).fetchone()
         return {**found, **json.loads(row[0])}
 
+    def save_reading(self, file_id: str, settings_version: str, table_id: str, fields: dict) -> None:
+        """Keep what both parsers read for a flagged table, so that a reviewer can compare them (FR-060)."""
+        self._write("INSERT OR REPLACE INTO reading VALUES (?, ?, ?, ?)", file_id, settings_version, table_id,
+                    json.dumps(fields, ensure_ascii=False))
+
+    def reading(self, file_id: str, settings_version: str, table_id: str) -> dict | None:
+        """Return what both parsers read for a flagged table, or None if it was not kept."""
+        row = self.db.execute("SELECT fields FROM reading WHERE file_id = ? AND settings_version = ? AND table_id = ?",
+                              (file_id, settings_version, table_id)).fetchone()
+        return json.loads(row[0]) if row else None
+
     def add_refused_upload(self, original_name: str, reason: str) -> None:
         """Record an upload that was refused. The file itself is not kept."""
         self._write("INSERT INTO refused_upload (original_name, time, reason) VALUES (?, ?, ?)",
@@ -285,9 +327,21 @@ class Records:
                     row["attempt"] if row else 0, sent, confirmed, now())
 
     def add_removal(self, file_id: str, asked_by: str) -> None:
-        """Record that a filing was removed, and who asked for it. A confirmed company stops counting, but is kept."""
-        self._write("UPDATE company_confirmation SET ended = ? WHERE file_id = ? AND ended IS NULL", now(), file_id)
-        self._write("INSERT INTO removal (file_id, time, asked_by) VALUES (?, ?, ?)", file_id, now(), safe(asked_by))
+        """Record that a filing was removed, and who asked for it. A confirmed company stops counting, but is kept.
+
+        The filing has no status after this, so that it can be added again. Its runs, flags and passages are kept.
+        """
+        with self.db:  # all or nothing, so that a filing is never half removed
+            self.db.execute("UPDATE company_confirmation SET ended = ? WHERE file_id = ? AND ended IS NULL", (now(), file_id))
+            self.db.execute("DELETE FROM state WHERE file_id = ?", (file_id,))
+            self.db.execute("DELETE FROM active WHERE file_id = ?", (file_id,))
+            self.db.execute("INSERT INTO removal (file_id, time, asked_by) VALUES (?, ?, ?)", (file_id, now(), safe(asked_by)))
+
+    def removed(self, file_id: str) -> dict | None:
+        """Return the latest removal of a filing, or None if it was never removed or was added again since."""
+        row = self.db.execute("SELECT * FROM removal WHERE file_id = ? AND file_id NOT IN (SELECT file_id FROM state) "
+                              "ORDER BY id DESC", (file_id,)).fetchone()
+        return dict(row) if row else None
 
     def add_confirmation(self, file_id: str, company: str, page: int, confirmed_by: str) -> None:
         """Record the company that a person confirmed, as printed on the page. Earlier confirmations are kept."""
@@ -309,6 +363,12 @@ class Records:
             raise ValueError(f"Not a known reason for a flag: {reason}")
         self._write("INSERT OR IGNORE INTO flag (file_id, settings_version, page, table_id, reason, time) "
                     "VALUES (?, ?, ?, ?, ?, ?)", file_id, settings_version, page, table_id, reason, now())
+
+    def flags(self, file_id: str, settings_version: str) -> list[dict]:
+        """Return the flags of a filing for one settings version, by page."""
+        return [dict(row) for row in self.db.execute(
+            "SELECT * FROM flag WHERE file_id = ? AND settings_version = ? ORDER BY page, table_id, id",
+            (file_id, settings_version))]
 
     # --- Saved embeddings --------------------------------------------------
 

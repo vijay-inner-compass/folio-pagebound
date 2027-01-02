@@ -11,13 +11,18 @@ from ..parsing.page_text import page_texts
 SHORTEST_TEXT = 20
 
 
+def is_pdf(start: bytes) -> bool:
+    """Return True if a file whose first 1,024 bytes are these is a PDF. Its name does not count."""
+    return b"%PDF-" in start  # the PDF standard allows a few other bytes first
+
+
 def check(path: Path) -> dict:
     """Return the number of pages, the text of each page, and the pages without text.
 
     Raises NeedsReview if the file is not a PDF, is damaged, has a password, or has text on less than half its pages.
     """
     with path.open("rb") as file:
-        if b"%PDF-" not in file.read(1024):  # the PDF standard allows a few other bytes first
+        if not is_pdf(file.read(1024)):
             raise messages.NeedsReview(messages.NOT_A_PDF)
     try:
         texts = page_texts(path)

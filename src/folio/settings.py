@@ -91,3 +91,8 @@ def approved(settings: dict) -> dict | None:
     approval = settings.get("approval")
     complete = approval and approval.get("approved_by") and approval.get("date")
     return approval if complete and approval.get("settings_version") == version(settings) else None
+
+
+def namespace(settings: dict) -> str:
+    """Return where records are stored and searched: "live" for approved settings, and "trial" for all others (FR-049)."""
+    return "live" if approved(settings) else "trial"

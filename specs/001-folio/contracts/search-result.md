@@ -3,7 +3,8 @@
 ## Every search shows
 - "These are the closest passages, not an answer."
 - Three passages, closest first. For parent-child, each child's sub-section in the same order.
-- A link to the known weaknesses.
+- The known weaknesses, in a section that opens on click.
+- "Not approved yet. Do not rely on these results.", until the setup is approved.
 
 ## Every passage shows
 | Item | If missing |
@@ -20,6 +21,16 @@
 | Warning that the filing's upload is incomplete | Nothing shown |
 
 ## Actions
-Open the PDF at the page. See the trace: original text, added labels, pages, parser, settings version. For a
+See the original page: a picture of it stands beside the passage. If there are several pages, the reader chooses one. The PDF
+itself is not opened. See the trace: original text, added labels, pages, parser, settings version. For a
 confirmed company, the trace also shows who confirmed it, when, and the page where the name is printed. Reopen an
 earlier search. No action changes a passage or a flag.
+
+## When a search or a result cannot be shown
+| Case | What the page shows |
+|---|---|
+| No question, a question that is too long, or no filing stored yet | The reason and the next step. Nothing is sent or cut |
+| Pinecone fails | The messages in [operations-workflow.md](operations-workflow.md), after about 25 seconds at most |
+| The result is not in the records on this computer | A warning with the record ID. The other results still show |
+| The original page cannot be drawn | A warning. The passage still shows |
+| The filing of an earlier search was removed | A warning beside the result |

@@ -17,7 +17,8 @@ All local data stays outside the repository.
 
 **Status**: `new` → `processing` → `succeeded`, `failed` or `needs review`. `failed` → `processing` on retry.
 `needs review` → `processing` on the next run after a person confirmed the company. Without that, it stays `needs review`. A
-skipped run does not change the status. `succeeded` requires sent = confirmed.
+skipped run does not change the status. `succeeded` requires sent = confirmed. A removed filing has no status and no active
+settings version, and is shown as "Removed". It can be added again.
 
 ## Passage
 | Field | Rule |
@@ -66,7 +67,7 @@ A flag is never removed by the fallback parser.
 ## Records
 | Record | Fields |
 |---|---|
-| Filing run | File ID, settings version, start time, processing time, result, failure reason |
+| Filing run | File ID, settings version, start time, processing time, result, failure reason. Also the file's name in this run, and a number that all files of one start share, so that the page can show the latest run |
 | Step | Filing run, number, name, state (running, done, skipped, failed or needs review), progress, main counts, next step, time, processing time. One for each of the 8 steps that a run reached. The command and the page read these |
 | Refused upload | Original file name, time, reason. The file itself is not kept |
 | Model call | Model, purpose, time, tokens, success |
@@ -75,11 +76,14 @@ A flag is never removed by the fallback parser.
 | Company confirmation | File ID, company as printed on the page, physical page, who confirmed it, time. Accepted only when the name is on that page. The latest one counts, and earlier ones are kept. It stops counting when the filing is removed |
 | Saved embedding | Key from model, embedding options (vector size and input type) and exact text; the vector. The settings version is not part of the key |
 
+**Readings of a flagged table** are kept by file ID, settings version and table ID: the title, what analysts see, and the other
+parser's reading if there is one. Like passages, they hold filing text and are not one of these records.
+
 Logs hold IDs and counts only. Passages are kept in the same file, but are not one of these records, because they hold
 filing text.
 
 ## Search (kept separately from the logs)
-Time, question typed, record IDs returned in order, settings version.
+Time, question typed, record IDs returned in order, settings version, and the namespace that was searched.
 
 ## Setup
 Settings version, which an approval or the token limit does not change; parsing, chunking and labelling choices for each filing type; recognition rules; scores; approved

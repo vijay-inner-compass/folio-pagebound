@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 
 from . import messages, paths, settings
-from .intake import check, sort
+from .chunking.even import as_text
+from .intake import check, sort, upload
 from .labels import facts, passages
 from .parsing import assemble, readers
 from .parsing.page_text import file_id
@@ -67,7 +68,7 @@ class Workflow:
         self.records, self.rules, self.changed = records, rules, changed
         self.version = settings.version(rules)
         # Analysts rely on "live", so only approved settings may write there (FR-049).
-        self.namespace = namespace or ("live" if settings.approved(rules) else "trial")
+        self.namespace = namespace or settings.namespace(rules)
         self.folder = folder or paths.INTAKE
         self.budget = embed.Budget(rules["limits"]["tokens_per_run"])
         self.client, self.readers, self.stop_after = None, {}, stop_after
@@ -83,11 +84,10 @@ class Workflow:
     def all_files(self) -> list[int]:
         """Process every file. Only for a caller that holds the lock."""
         self.folder.mkdir(parents=True, exist_ok=True)
-        files = sorted(p for p in self.folder.iterdir()
-                       if p.is_file() and not p.name.startswith(".") and p.suffix != ".part")  # still being saved
-        return [self._one(path) for path in files]
+        batch = self.records.new_batch()
+        return [self._one(path, batch) for path in upload.files(self.folder)]
 
-    def _one(self, path: Path) -> int:
+    def _one(self, path: Path, batch: int) -> int:
         """Process one file, record how it ended, and return the number of its run."""
         begun = time.perf_counter()
         try:
@@ -97,7 +97,7 @@ class Workflow:
         known = identity or f"not opened: {path.name}"
         place = (known, self.version, self.namespace)
         self.records.add_name(known, path.name)
-        run = self.records.start_run(*place)
+        run = self.records.start_run(*place, path.name, batch)
         steps = _Steps(self.records, run, lambda: self.changed(path.name, run))
         steps.start("Identify")
         status = self.records.status(*place)
@@ -181,6 +181,10 @@ class Workflow:
         flags |= {(page, "", NO_TEXT) for page in found["blank"]}
         for page, table, reason in sorted(flags):
             self.records.add_flag(identity, self.version, page, reason, table)
+        doubtful = {table for _, table, _ in flags}
+        for block in built["blocks"]:
+            if block["type"] == "table" and block["id"] in doubtful:
+                self.records.save_reading(identity, self.version, block["id"], reading(block))
         steps.end(pages=found["pages"], tables=sum(b["type"] == "table" for b in built["blocks"]), flags=len(flags),
                   **({"fallback": fallback} if fallback else {}))
 
@@ -264,6 +268,13 @@ class Workflow:
             raise messages.Failed(messages.NOT_CONFIRMED)
         steps.end()
         return target
+
+
+def reading(table: dict) -> dict:
+    """Return what is kept of a flagged table for a reviewer: the reading that analysts see, and the other one if any."""
+    other = table["other_reading"]
+    return {"title": table["title"], "shown": {"parser": table["parser"], "text": as_text(table)},
+            "other": other and {"parser": other["parser"], "text": as_text({**other, "type": "table"})}}
 
 
 def _keep(path: Path, identity: str) -> Path:

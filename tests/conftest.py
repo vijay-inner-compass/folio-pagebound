@@ -7,10 +7,12 @@ hide records and fail with a chosen code. The PDF maker and the page makers are 
 import hashlib
 import math
 import socket
+import time
 from types import SimpleNamespace as Thing
 
 import pytest
 
+REAL_SLEEP = time.sleep
 LOCAL = {"127.0.0.1", "::1", "localhost"}
 
 
@@ -215,6 +217,7 @@ def desk(tmp_path, pinecone, monkeypatch):
     paths.INTAKE.mkdir()
     paths.FILINGS.mkdir()
     monkeypatch.setattr(paths, "RECORDS", paths.LIVE / "folio.sqlite")
+    monkeypatch.setattr(paths, "SEARCHES", paths.LIVE / "searches.sqlite")
     monkeypatch.setattr(paths, "LIBRARY_LOG", paths.LIVE / "logs" / "library.log")
     monkeypatch.setitem(readers.READERS, "docling", lambda: fake_docling)
     monkeypatch.setattr(embed, "connect", lambda: pinecone)
@@ -245,3 +248,57 @@ def small(desk, monkeypatch):
     desk.rules = rules
     desk.stored = lambda namespace="trial": set(desk.pinecone.data.get(namespace, {}))
     return desk
+
+
+@pytest.fixture
+def page(desk, monkeypatch):
+    """Give a test the real page on its own desk. A run that the page starts is done at once, in this same program."""
+    import streamlit
+    from streamlit.testing.v1 import AppTest
+
+    from folio import cli
+    from folio.page import run_process
+    # The test tool of Streamlit waits with time.sleep. Without a real wait it would keep the page from being drawn.
+    monkeypatch.setattr("time.sleep", REAL_SLEEP)
+    monkeypatch.setattr("folio.workflow.wait", lambda seconds: None)
+    started = []
+
+    class Process:
+        """Stand in for the separate program. It has already ended when the page looks at it."""
+
+        def __init__(self, command, **given):
+            """Take what the page would start, and do that command here."""
+            started.append((command, given))
+            try:
+                cli.main(command[command.index("folio.cli") + 1:])
+                self.code = 0
+            except SystemExit as ended:
+                self.code = ended.code
+
+        def poll(self):
+            """Return the exit code."""
+            return self.code
+    monkeypatch.setattr(run_process.subprocess, "Popen", Process)
+    streamlit.cache_resource.clear()
+    streamlit.cache_data.clear()
+
+    def show(area=None):
+        """Open the page, go to an area, and return it. Every error in the page fails the test."""
+        at = AppTest.from_file(str(desk.paths.ROOT / "src/folio/page/app.py"), default_timeout=60).run()
+        if area:
+            at.segmented_control(key="area").set_value(area).run()
+        assert not at.exception
+        return at
+    desk.show, desk.started = show, started
+    return desk
+
+
+def shown(at) -> str:
+    """Return every word on the page, as a reader sees it: without HTML, in the order of the page."""
+    import html
+    import re
+    parts = []
+    for kind in ("title", "subheader", "markdown", "caption", "html", "text", "code", "info"):
+        parts += [str(item.value) for item in at.get(kind)]
+    parts += [getattr(item, "label", "") or "" for kind in ("expander", "button") for item in at.get(kind)]
+    return html.unescape(re.sub(r"<style>.*?</style>|<[^>]+>", " ", "\n".join(parts), flags=re.S))

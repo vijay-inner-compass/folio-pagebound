@@ -61,6 +61,17 @@ class _Note(logging.Handler):
         self.file.flush()
 
 
+def listen(log: Path) -> None:
+    """Note library messages in the log for as long as this program runs. Calling it again changes nothing.
+
+    For the page, which keeps running. What it prints is held back by the command that started it.
+    """
+    root = logging.getLogger()
+    if not any(isinstance(handler, _Note) for handler in root.handlers):
+        log.parent.mkdir(parents=True, exist_ok=True)
+        root.addHandler(_Note(log.open("a", encoding="utf-8")))
+
+
 @contextlib.contextmanager
 def hold(log: Path):
     """Hold back everything that libraries print or log inside the block, and give a Screen for Folio's own lines.

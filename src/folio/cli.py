@@ -1,15 +1,13 @@
 """The `folio` command, which Operations uses to run Folio.
 
-Covers FR-001, FR-005, FR-024, FR-031, FR-038, FR-039, FR-041, FR-056, FR-072 and FR-073, and contracts/operations-workflow.md.
+Covers FR-001, FR-005, FR-024, FR-031, FR-038, FR-039, FR-041, FR-044, FR-056, FR-057, FR-072 and FR-073, and contracts/operations-workflow.md.
 Adapted from the reference project. Changed: every line comes from the records and is worded in messages.py.
 """
 import argparse
-import contextlib
 import logging
-from collections import Counter
 
 from . import library_log, messages, paths, settings
-from .records import lock
+from .records import lock, report
 from .records.store import Records
 
 
@@ -49,6 +47,7 @@ def _parser() -> argparse.ArgumentParser:
                            ("flags", flags, "show the pages and tables to check"),
                            ("records", show_records, "show runs, AI model calls and uploads")):
         commands.add_parser(name, help=what).set_defaults(do=do)
+    commands.add_parser("page", help="open the local page").set_defaults(do=page)
     given = commands.add_parser("confirm", help="give the company of a filing in which Folio found none")
     given.add_argument("file", metavar="FILE", help="the name of the PDF")
     # Not required here, so that Folio can say what is missing in its own words.
@@ -56,6 +55,10 @@ def _parser() -> argparse.ArgumentParser:
     given.add_argument("--page", metavar="N", help="the page of the PDF where the name is printed, counted from 1")
     given.add_argument("--by", metavar="PERSON", help="your own name")
     given.set_defaults(do=confirm)
+    given = commands.add_parser("remove", help="for Engineering: delete a filing from Pinecone, and record who asked")
+    given.add_argument("file", metavar="FILE", help="the name of the PDF, or its file ID")
+    given.add_argument("--by", metavar="PERSON", help="who asked for it")
+    given.set_defaults(do=remove)
     given = commands.add_parser("experiment", help="for Engineering: upload one experiment, or save sample passages")
     given.add_argument("name", nargs="?", metavar="NAME", help="E1, E2, E3 or E4")
     given.add_argument("--samples", action="store_true", help="only check the filings and save passages to read")
@@ -72,11 +75,6 @@ def _batches(words: str) -> int:
     if not words.isdecimal() or not int(words):
         raise argparse.ArgumentTypeError("must be a whole number of batches, 1 or more")
     return int(words)
-
-
-def _name(records: Records, file_id: str) -> str:
-    """Return the latest name of a file."""
-    return records.names(file_id)[-1][0]
 
 
 def run(records: Records, screen, given) -> None:
@@ -169,6 +167,23 @@ def score(records: Records, screen, given) -> bool:
     return True
 
 
+def page(records: Records, screen, _) -> bool:
+    """Open the local page, and wait until it is closed. Return False if it did not start."""
+    from .page import run_process
+    screen.line(f"Folio opens in your browser: {run_process.ADDRESS}")
+    screen.line("Keep this window open while you use the page. To close the page, press Ctrl+C here.")
+    try:
+        # From the project folder, because that is where the page finds its settings.
+        code = run_process.subprocess.run(run_process.PAGE, cwd=paths.ROOT).returncode
+    except KeyboardInterrupt:
+        screen.line("The page is closed. A run that was in progress continues. See: folio status")
+        return True
+    if code:
+        screen.line("The page stopped, or could not start.")
+        screen.line("Next: check that the page is not open in another window. If it fails again, ask Engineering.")
+    return not code
+
+
 def confirm(records: Records, screen, given) -> bool:
     """Record the company that a person gives for a filing. Return False if it is refused."""
     from .intake import confirm as intake  # imported here, like the workflow, so that the others start at once
@@ -182,74 +197,58 @@ def confirm(records: Records, screen, given) -> bool:
     return True
 
 
-def _latest(records: Records) -> list[dict]:
-    """Return the latest run of every file that was ever worked on, by file name."""
-    files = dict.fromkeys(r["file_id"] for r in records.all("filing_run"))
-    return sorted((records.last_run(f) for f in files), key=lambda r: _name(records, r["file_id"]).lower())
+def remove(records: Records, screen, given) -> bool:
+    """Remove a filing from Pinecone. Return False if it is refused or not complete."""
+    from .storage import remove as storage  # imported here, like the workflow
+    from .workflow import problem_of
+    try:
+        made = storage.remove(records, settings.load(), given.file, given.by)
+    except storage.Refused as reason:
+        screen.line(f"Refused: {reason}")
+        return False
+    except lock.Busy:
+        raise
+    except Exception as error:
+        problem = problem_of(error)
+        screen.line(f"Not removed. {problem.reason}")
+        screen.line(f"Next: {problem.next}")
+        return False
+    screen.line(f"Removed: {made['name']}. {made['passages']:,} passages deleted from Pinecone.")
+    screen.line("The PDF, the passages and the records of the work are kept on this computer.")
+    if made["waiting"]:
+        screen.line("The PDF is still in the intake folder. Take it out, or the next run adds the filing again.")
+    return True
 
 
 def status(records: Records, screen, _) -> None:
     """Show each file with its result, and who found its company. A run that stopped without a word shows as failed."""
-    with contextlib.suppress(lock.Busy), lock.hold(records):
-        pass  # taking the lock is enough: it closes the records of a stopped run
-    latest = _latest(records)
+    lock.in_progress(records)  # this also closes the records of a stopped run
+    latest, companies = report.latest(records), report.companies(records)
     if not latest:
         screen.line("No files yet. Put PDFs in the intake folder, then: folio run")
-    found = {row["file_id"]: row["company"] for row in records.all("filing")}
-    for last in latest:
-        name = _name(records, last["file_id"])
-        screen.line(messages.summary(name, last, records.steps(last["id"])))
-        line = messages.company(found.get(last["file_id"]), records.confirmation(last["file_id"]))
-        if line:
-            screen.line(f"  {line}")
+    for run in latest:
+        screen.line(report.status(run)[1])
+        if run["file_id"] in companies:
+            screen.line(f"  {companies[run['file_id']]}")
 
 
 def flags(records: Records, screen, _) -> None:
     """Show every flag of each file, for the settings it was last processed with."""
-    kept, some = records.all("flag"), False
-    for last in _latest(records):
-        for flag in sorted((f for f in kept if (f["file_id"], f["settings_version"]) == (
-                last["file_id"], last["settings_version"])), key=lambda f: (f["page"], f["table_id"])):
-            table = f", table {flag['table_id']}" if flag["table_id"] else ""
-            screen.line(f"{_name(records, last['file_id'])}, page {flag['page']}{table}: {flag['reason']}")
-            some = True
-    if not some:
+    found = report.flags(records)
+    for flag in found:
+        screen.line(f"{flag['name']}, {report.flag_line(flag)}")
+    if not found:
         screen.line("No flags.")
 
 
 def show_records(records: Records, screen, _) -> None:
     """Show what was done, in plain language: runs, AI model calls, uploads and decisions by people."""
-    parts = {
-        "Runs": [f"{r['time']}  {messages.summary(_name(records, r['file_id']), r, records.steps(r['id']))}"
-                 for r in records.all("filing_run")],
-        "AI model calls": _model_calls(records.all("model_call")),
-        "Uploads": [f"{u['time']}  {_name(records, u['file_id'])}: {messages.upload(u)}" for u in records.all("upload")],
-        "Companies confirmed by a person": [
-            f"{c['time']}  {_name(records, c['file_id'])}: {messages.confirmation(c)}"
-            + (f" No longer counts since {c['ended']}." if c["ended"] else "")
-            for c in records.all("company_confirmation")],
-        "Refused uploads": [f"{r['time']}  {r['original_name']}: {r['reason']}" for r in records.all("refused_upload")],
-        "Removals": [f"{r['time']}  {_name(records, r['file_id'])}: asked by {r['asked_by']}"
-                     for r in records.all("removal")]}
-    if not any(parts.values()):
+    parts = report.everything(records)
+    if not parts:
         screen.line("No records yet.")
     for title, rows in parts.items():
-        if rows:
-            for line in (title, *(f"  {row}" for row in rows), ""):
-                screen.line(line)
-
-
-def _model_calls(calls: list[dict]) -> list[str]:
-    """Return one line for each day, model and purpose. One line for each call would be hundreds for one filing."""
-    groups, failed, tokens = Counter(), Counter(), Counter()
-    for call in calls:
-        key = (call["time"][:10], call["model"], call["purpose"])
-        groups[key] += 1
-        failed[key] += not call["success"]
-        tokens[key] += int(call["tokens"]) if call["tokens"].isdigit() else 0
-    return [f"{day}  {model}, {purpose}: {number} {'call' if number == 1 else 'calls'}, {failed[key]} failed"
-            + (f", {tokens[key]:,} tokens" if tokens[key] else "")
-            for key, number in groups.items() for day, model, purpose in [key]]
+        for line in (title, *(f"  {row}" for row in rows), ""):
+            screen.line(line)
 
 
 if __name__ == "__main__":

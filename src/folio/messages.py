@@ -39,6 +39,10 @@ PAGE_UNREADABLE = Problem("A page with text could not be read.", "ask Engineerin
 TOO_LONG = Problem("A passage is too long for the model. Nothing was cut or sent.", "ask Engineering.")
 NOT_CONFIRMED = Problem("Not every passage was confirmed by Pinecone.", "run again later.")
 PRACTICE_STOP = Problem("The upload was stopped on purpose, for practice.", "run again, without the practice stop.")
+NOT_SAVED = Problem("This file could not be saved.", "check that the disk is not full, and add it again.")
+CANNOT_START = Problem("Folio could not start the run.", "press Process again. If it fails again, ask Engineering.")
+NOT_REMOVED = Problem("Pinecone did not delete every passage. Nothing was recorded as removed.",
+                      "give the same command again later.")
 STOPPED = Problem("Folio stopped unexpectedly.", "run again. If it stops again, ask Engineering.")
 
 # By kind of storage.embed.ServiceFailed, and "run limit" for LimitReached.
@@ -55,9 +59,31 @@ SERVICE = {
 }
 
 
+# Reasons that a search cannot be done. Nothing was sent.
+NO_QUESTION = Problem("There is no question.", "type a question, and search again.")
+QUESTION_TOO_LONG = Problem("The question is too long. Nothing was cut or sent.", "make it shorter, and search again.")
+NOTHING_TO_SEARCH = Problem("No filing can be searched yet.", "add filings first.")
+
+NO_RECORD = Problem("There is no record with this ID on this computer.", "copy the ID from a search result.")
+
+# Shown with a search or a result, as contracts/search-result.md says.
+CLOSEST = "These are the closest passages, not an answer."
+NOT_APPROVED = "Not approved yet. Do not rely on these results."
+CUT_SHORT = "This passage has been cut short."
+NO_REASON = "A table can show a change, not the reason."
+NOT_HERE = "This result is not in the records on this computer. Ask Engineering."
+REMOVED = "This filing was removed. New searches no longer find it."
+NO_READING = "What the parsers read was not kept for this table. Process the filing again to see it."
+NO_PAGE = "The original page cannot be shown. Ask Engineering."
+
 BUSY = "A run is in progress. Try again when it finishes."
 # Shown with every result from a file whose upload failed, until the retry succeeds (FR-025).
 INCOMPLETE_UPLOAD = "The upload of this filing is not complete. Some of its passages may be missing."
+
+
+def too_large(limit: int) -> Problem:
+    """Return the problem of a file over the limit, which is given in megabytes."""
+    return Problem(f"This file is too large. The limit is {limit} MB.", "ask for a smaller copy, or ask Engineering.")
 
 
 class Ended(Exception):
@@ -147,6 +173,26 @@ def summary(name: str, run: dict, steps: list[dict]) -> str:
     if run["reason"] == NO_COMPANY.reason:
         line += f" Check the filing, then: folio confirm \"{name}\" --company \"NAME\" --page N --by \"PERSON\""
     return line
+
+
+def in_words(problem: Problem) -> str:
+    """Return a problem as one line: the reason, and what to do next."""
+    return problem.reason + (f" Next: {problem.next}" if problem.next else "")
+
+
+def refused(name: str, problem: Problem) -> str:
+    """Return the line for a file that the page refused."""
+    return f"{name}: Not saved. {in_words(problem)}"
+
+
+def saved(original: str, name: str) -> str:
+    """Return the line for a file that the page saved, with its new name if that had to change."""
+    return f"{name}" if name == original else f"{original}: saved under the name {name}"
+
+
+def removed(name: str, record: dict) -> str:
+    """Return the line for a filing that was removed: when, and who asked for it."""
+    return f"{name}: Removed. {record['time']}, asked by {record['asked_by']}."
 
 
 def upload(record: dict) -> str:

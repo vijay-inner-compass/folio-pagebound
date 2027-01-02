@@ -78,3 +78,56 @@ def test_an_unknown_command_explains_itself(desk, capfd):
     with pytest.raises(SystemExit):
         cli.main(["rnu"])
     assert "run" in capfd.readouterr().err
+
+
+def test_the_page_shows_the_same_messages_as_the_command(page, capfd):
+    """Catches a page with a second wording, or a file that the page leaves out (SC-016)."""
+    from conftest import annual_report, shown
+    page.add()
+    page.add("unknown.pdf", annual_report(registrant=False, company="the writer"))
+    (paths.INTAKE / "bad.pdf").write_bytes(b"%PDF-1.4")
+    command = folio(capfd, "run")
+    words, records = shown(page.show()), page.records()
+    for run in records.all("filing_run"):
+        name = records.names(run["file_id"])[-1][0]
+        given = (name, records.run(run["id"]), records.steps(run["id"]))
+        for line in [*messages.lines(*given), messages.summary(*given)]:
+            assert line in command and line in words
+
+
+def test_two_names_for_one_file_are_both_shown(page, capfd):
+    """Catches a copy that is shown under the name of the other file."""
+    from conftest import shown
+    page.add("a.pdf")
+    page.add("b.pdf")
+    folio(capfd, "run")
+    words = shown(page.show())
+    assert "a.pdf: Succeeded." in words and "b.pdf: Skipped." in words
+
+
+def test_a_file_in_work_shows_its_progress_and_the_others_wait(page):
+    """Catches a page that looks frozen, or that hides what is still to come."""
+    from conftest import shown
+
+    from folio.records import lock
+    page.add("later.pdf")
+    records = page.records()
+    with lock.hold(records):
+        records.add_name("abc", "busy.pdf")
+        run = records.start_run("abc", "v1", "trial", "busy.pdf", records.new_batch())
+        records.start_step(run, 4, "Parse")
+        records.set_progress(run, 4, 40, 84)
+        words = shown(page.show())
+    assert "Step 4 of 8, Parse: Page 40 of 84" in words and "Processing" in words
+    assert "later.pdf" in words and "Waiting" in words
+
+
+def test_an_experiment_is_not_shown_as_an_added_filing(page):
+    """Catches experiment uploads that look like the work of Operations."""
+    from conftest import shown
+    records = page.records()
+    records.add_name("abc", "supplied.pdf")
+    run = records.start_run("abc", "v1", "E1", "supplied.pdf", records.new_batch())
+    records.start_step(run, 1, "Identify")
+    records.finish_run(run, "failed", "made-up reason", 1)
+    assert "supplied.pdf" not in shown(page.show())

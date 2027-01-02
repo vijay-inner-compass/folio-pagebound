@@ -49,6 +49,12 @@ at it. Each sign has a `pattern` (the words to look for), `first_pages` (`null` 
 | Quarterly | "quarterly report", "quarterly period ended" or "10-Q" on the first 3 pages | Annual reports also name quarterly reports, but later |
 | Quarterly | "three, six or nine months ended" 3 times | **Tested only with made-up text.** None of the 10 filings is quarterly |
 
+## `.streamlit/config.toml`
+
+The settings of the local page: its address, its own upload limit and its colours. The reasons are in the file, because it can
+hold comments. These settings do not change the settings version. Keep the address `127.0.0.1`, so that only this
+computer can open the page (FR-044).
+
 ## `experiments.json`
 
 Each experiment uses `settings.json`, with its own `chunking` and `labels` in place of the default. Nothing else may

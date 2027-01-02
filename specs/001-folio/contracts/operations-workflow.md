@@ -8,6 +8,7 @@ Command names are proposals. Operations never edits code.
 | Add and process filings | Put PDFs in the intake folder, then `folio run` | A summary of every file |
 | Retry failed files | `folio run` again | Failed files are retried, finished files are skipped |
 | Confirm a company that Folio did not find | `folio confirm FILE --company NAME --page N --by PERSON` | The name, page and person are recorded. `folio run` then continues the filing |
+| Open the local page | `folio page` | The page opens in the browser, on this computer only. Ctrl+C closes it, and a run continues |
 | See status | `folio status` | Each file with its status and reason |
 | See flags | `folio flags` | File, page, table and reason |
 | See records | `folio records` | Runs, model calls and uploads in plain language |
@@ -20,6 +21,7 @@ Only for Engineering:
 | Check the filings and save samples | `folio experiment --samples` | Filings without a company are listed and need review. 45 passages are saved in `artifacts/samples/`. Nothing is sent |
 | Upload an experiment | `folio experiment E1` | The same steps as `folio run`, in a namespace of its own. Run it again to continue |
 | Score an experiment | `folio score E1`, with `--quick-check` for five questions | Totals, and the IDs of incomplete questions with their cause |
+| Remove a filing | `folio remove FILE --by PERSON` | Its passages are deleted from Pinecone, and who asked is recorded |
 
 ## Run summary
 
@@ -129,6 +131,31 @@ Q7 = "Search"
 **Samples**: the shortest, the middle and the longest filing among those with a footnote below a table. For each method, the
 middle passage with a table, with a footnote and over two pages, and then passages spread evenly.
 
+## Removing a filing
+
+Only for Engineering (FR-040, FR-057). FILE is the name of the PDF or its file ID. The passages are deleted in every namespace
+and for every settings version, also in the experiments. The PDF, the passages and the records of the work stay on this
+computer.
+
+```text
+folio remove widgets-2022.pdf --by "A. Person"
+Removed: widgets-2022.pdf. 310 passages deleted from Pinecone.
+The PDF, the passages and the records of the work are kept on this computer.
+```
+
+| Case | What the command says |
+|---|---|
+| No person is given | Refused: "Who asked for this?" |
+| Folio does not know the file | Refused |
+| Several filings were added under this name | Refused, with their file IDs |
+| The filing is not stored, or was removed before | Refused: "Nothing was removed" |
+| A run is in progress | "A run is in progress. Try again when it finishes" |
+| Pinecone fails, or still holds a passage | "Not removed", with the reason. Nothing is recorded. Give the command again |
+| The PDF is still in the intake folder | Removed, with a warning: take it out, or the next run adds the filing again |
+
+A confirmed company stops counting, and its record is kept. In `folio status` and on the page, the filing shows as
+"Removed", with the time and who asked.
+
 ## Library messages
 
 Messages from Docling, Pinecone and other libraries do not appear in the command or on the page. They are saved in
@@ -150,8 +177,15 @@ The page saves files to the intake folder and starts the same workflow as `folio
 | Not a PDF | Failed: "This file is not a PDF". Not saved |
 | Over the size limit of 50 MB | Failed: "This file is too large", with the limit. Not saved |
 | Name already used | The new name it was saved under. The existing file is unchanged |
-| A run is already in progress | "A run is in progress. Try again when it finishes". Nothing is started |
+| A run is already in progress | "A run is in progress. Try again when it finishes". The files are saved, and nothing is started |
+| The file cannot be saved, for example because the disk is full | Failed: "This file could not be saved". Nothing is left behind |
+| The run cannot start | "Folio could not start the run", with the next step |
 | Page closed during a run | The run continues. The result is there when the page is opened again |
+
+Every refused file is recorded, except a file over 500 MB: the page's own limit stops it before Folio sees it.
+
+An open page looks every second whether a run is in progress. A command therefore waits up to one second for the lock
+before it says that a run is in progress.
 
 **Page areas**: Add filings, Search, and Status and flags. The last one shows the same records as `folio status` and
 `folio flags`. There are no logins, roles, server hosting or chatbot.

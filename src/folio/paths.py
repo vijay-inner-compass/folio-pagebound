@@ -23,6 +23,7 @@ DEVELOPMENT_RECORDS = ARTIFACTS / "development.sqlite"
 INTAKE = ROOT / "data" / "intake"
 LIVE = ROOT / "data" / "live"
 RECORDS = LIVE / "folio.sqlite"
+SEARCHES = LIVE / "searches.sqlite"  # apart from the records, because a typed question is private (FR-022)
 LIBRARY_LOG = LIVE / "logs" / "library.log"
 GOLDEN = ROOT / "data" / "golden"
 QUESTIONS_FILE = ROOT / "data" / "questions" / "Folio_Student_Questions.csv"

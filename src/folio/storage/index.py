@@ -70,6 +70,16 @@ def delete(index, namespace: str, record_ids: list[str], sleep=time.sleep) -> No
         patiently(lambda: index.delete(ids=part, namespace=namespace), sleep)
 
 
+def remaining(index, namespace: str, record_ids: list[str], sleep=time.sleep) -> int:
+    """Return how many of these records are still there after a deletion. It can take a moment, so it looks several times."""
+    for look in range(LOOKS):
+        left = sum(len(patiently(lambda: index.fetch(ids=record_ids[start:start + FETCH_BATCH], namespace=namespace),
+                                 sleep).vectors) for start in range(0, len(record_ids), FETCH_BATCH))
+        if not left or look == LOOKS - 1:
+            return left
+        sleep(5)
+
+
 def closest(index, namespace: str, values: list[float], number: int, sleep=time.sleep) -> list[tuple[str, float]]:
     """Return (record ID, similarity) of the closest records to a question, closest first. No filters are used.
 

@@ -45,6 +45,16 @@ Still not recognised:
 - **The program checks the value and the period separately, so a value under the wrong year can count as complete.** Vijay
   checks this by hand, in five questions chosen at random in each experiment (T069).
 
+## The page
+
+- **A file over 500 MB is refused but not recorded**, because the page's own limit stops it before Folio sees it. Folio
+  refuses and records every other file over 50 MB.
+- **The original page is shown as a picture.** Its text cannot be searched or copied there. Open the PDF for that.
+- **Very long passages are cut short on the page**, after 30,000 characters. The page says so.
+- **The two readings of a flagged table are missing for filings processed before this was added.** They appear after the
+  filing is processed again.
+- **A removed filing comes back at the next run** if its PDF is still in the intake folder. `folio remove` says so.
+
 ## Types of filing
 
 - Folio knows annual and quarterly reports. Any other type goes to a person.
