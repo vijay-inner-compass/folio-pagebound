@@ -140,15 +140,25 @@ def _body_size(saved: list[dict | None]) -> float | None:
 
 
 def _level(block: dict, plumber: dict | None, body_size: float | None) -> tuple[str, str | None]:
-    """Return the level from the heading rule. Until the rule is written (T053), every level is "unclear"."""
+    """Return the level from the heading rule, with the position and font that pdfplumber found for the heading.
+
+    Docling's own position is not used. It can have another scale than the page, which would look like an indent.
+    """
     wanted = squash(block["text"])
     line = next((item for item in (plumber or {}).get("lines", [])
                  if len(squash(item["text"])) > 2 and wanted.startswith(squash(item["text"]))), None)
-    box = block["box"] or [None] * 4
-    try:
-        return headings.level({
-            "text": block["text"], "page": block["page"], "first": block["first"], "left": box[0], "right": box[2],
-            "page_width": (plumber or {}).get("width"), "size": line["size"] if line else None,
-            "bold": bool(line and "bold" in line["font"].lower()), "body_size": body_size})
-    except NotImplementedError:
-        return "unclear", None
+    font = line["font"].lower() if line else ""
+    return headings.level({
+        "text": block["text"], "first": block["first"], "left": line["x0"] if line else None,
+        "right": line["x1"] if line else None, "margin": _margin(plumber), "page_width": (plumber or {}).get("width"),
+        "size": line["size"] if line else None, "bold": "bold" in font, "italic": "italic" in font or "oblique" in font,
+        "body_size": body_size})
+
+
+def _margin(plumber: dict | None) -> float | None:
+    """Return where the text of a page starts at the left: the leftmost place where two or more lines begin.
+
+    One line alone can be a page number or a mark outside the text.
+    """
+    starts = Counter(round(line["x0"]) for line in (plumber or {}).get("lines", []))
+    return min((x for x, count in starts.items() if count > 1), default=None)

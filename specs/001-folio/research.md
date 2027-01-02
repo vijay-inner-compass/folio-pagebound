@@ -63,7 +63,7 @@ Filings are in English only.
   structure-aware chunks and parent sub-sections all depend on the level.
 - **If unclear**: recorded, never guessed.
 - **Found later**: Docling 2.159.2 has its own option for heading levels, from bookmarks, numbering and font. It is off
-  by default and stays off, because the plan says that Vijay writes this rule.
+  by default and stays off, because Folio has a rule of its own that a person can read and explain.
 
 ### Independent number check
 - **Decision**: compare each Docling table with page text read by pdfplumber.

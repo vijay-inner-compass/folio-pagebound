@@ -36,8 +36,13 @@ Still not recognised:
 
 ## Chunking and scoring
 
-- **Until the heading rule is written (T053), every heading is "level unclear".** Structure-aware then joins nothing across
-  a heading, and its passages are shorter than they will be.
+- **Folio keeps two heading levels.** A third level counts as a sub-heading, so the section path does not show which
+  sub-heading it stands under.
+- **About one heading in eight is "level unclear"** in the 10 supplied filings (203 of 1,569). Most are bold, at the left
+  margin, and either first on a page or in capitals. They can be the title of a statement or a sub-heading. Nothing is
+  joined across them, and the main heading above them is not shown.
+- **A heading level can be wrong without a warning.** Large type in a contract or on a signature page counts as a main
+  heading, for example. The rule was checked by hand on four pages of two filings only.
 - **Even-sized passages can lose the headings of a table**, because they may cut through it. Scoring reports each case.
 - **A filing of 50 passages or fewer cannot be stopped halfway** with the practice stop, because it is sent in one batch.
 - **A score does not check the company on its own.** The form has no field for the company, so a passage is compared with

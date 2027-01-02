@@ -94,12 +94,8 @@ def test_a_table_that_the_parser_did_not_recognise_is_flagged():
     assert build(page, plumber_page())["flags"] == [{"page": 1, "table_id": "", "reason": NO_HEADING}]
 
 
-def test_heading_levels_are_unclear_until_the_rule_is_written(monkeypatch):
-    """Catches a level that is guessed, or a filing that cannot be read before T053 is done."""
-    def not_written(heading):
-        """Stand in for the rule before it is written."""
-        raise NotImplementedError
-    monkeypatch.setattr(headings, "level", not_written)
+def test_a_heading_that_is_not_in_the_page_text_has_an_unclear_level():
+    """Catches a level that is guessed without the font and the position of the heading."""
     table = only_table(build(CLEAN, plumber([])))
     assert table["section_path"] == ["Made-up debt (level unclear)"]
     assert table["heading_level"] == {"level": "unclear", "basis": None}

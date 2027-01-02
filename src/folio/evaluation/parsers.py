@@ -120,7 +120,7 @@ def compare(blocks: list[dict], expected: dict) -> list[dict]:
 
 
 def compare_headings(blocks: list[dict], expected: list[dict]) -> list[dict]:
-    """Return one result for each expected heading. Before T053 every level is "unclear", which is reported as such."""
+    """Return one result for each expected heading: "ok", "not found", or the level that Folio gave."""
     levels = {squash(b["text"]): b["heading_level"]["level"] for b in blocks if b["type"] == "heading"}
     found = []
     for item in expected:

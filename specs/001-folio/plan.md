@@ -134,8 +134,8 @@ Steps 4 to 7 can fail. The file then shows as failed with the reason, and a retr
   page, has the same number of columns, and has a repeated title or a "continued" mark. Every page is listed.
   Otherwise the table is flagged. Incyte 42-43 has neither mark, so its expected result is a flag.
 - **Heading levels**: Docling gives main headings and sub-headings the same level. A separate rule finds the level
-  from numbering, position and font in the PDF. If the level is unclear, that is recorded and not guessed. Vijay
-  writes this rule. If it does not pass after 45 minutes, the assistant finishes it, and Vijay reviews and explains it. It is tested on Medallion 28-29 and Armadale 32-33.
+  from numbering, position and font in the PDF. If the level is unclear, that is recorded and not guessed. Folio
+  keeps two levels, so a third level counts as a sub-heading. By Vijay's decision of 2027-01-02, the assistant writes this rule, and Vijay reviews and explains it. It is tested on Medallion 28-29 and Armadale 32-33.
 
 **Parser comparison**, both parsers on the same pages:
 
@@ -384,12 +384,12 @@ logs never include the key. An unfinished filing shows as failed and can be retr
   - an AI assistant read the golden dataset during the reference project
   - after v1.2.0 was approved, an AI assistant searched the golden dataset by script and opened part of the reference
     project's marked evidence, which broke rule IX and was stopped
-- Vijay writes the heading rule himself, with a limit of 45 minutes. If it does not pass by then, the assistant finishes
-  it, and Vijay reviews and explains it.
+- The assistant writes the heading rule, and Vijay reviews it and explains it in a report. This replaces the first plan,
+  in which Vijay wrote it (decided by Vijay on 2027-01-02).
 - The README MUST state:
   - which parts were reused from the reference project
   - that AI coding assistants were used in development
-  - who finished the heading rule, if the assistant had to complete it
+  - that an AI assistant wrote the heading rule, and that Vijay reviews and explains it
   - that AI assistants read filing pages before the approval in constitution v1.2.0
   - that an assistant also read the golden dataset while building the reference project
   - the rule IX breach after v1.2.0 was approved

@@ -29,4 +29,8 @@ public filings, and output made from them, during development only. Three uses f
 
 For this reason, nothing that was tuned on the 30 questions is reused from the reference project.
 
+The plan said that Vijay Kulkarni would write the heading rule, which tells main headings from sub-headings. On
+2 January 2027 Vijay decided that an AI assistant writes it ([headings.py](src/folio/parsing/headings.py)). Vijay reviews it
+and explains it in their own words in `Docs/parsing-and-chunking-report.md`.
+
 Filings, question files, the golden dataset and keys are not stored in this repository.

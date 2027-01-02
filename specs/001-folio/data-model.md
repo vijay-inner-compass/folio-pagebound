@@ -32,7 +32,7 @@ settings version, and is shown as "Removed". It can be added again.
 | kind | Table or commentary |
 | pages | Every physical page, including heading and footnote pages |
 | section path | Main heading and sub-heading |
-| heading level | Main, sub or unclear, and what it was based on: numbering, position or font |
+| heading level | Main, sub or unclear, and what it was based on: numbering, position or font. There are two levels, so a third level is a sub-heading |
 | filing year, periods | Two separate facts. Text shows "Filing year". A table shows the periods in its own headings or title. If none is found, or if a year is given only as "FY23", "not stated" and a flag |
 | units, scope | Every unit found, and Consolidated, Company or "not stated". "Group" is never Company. Scope is in the embedded text only when stated |
 | contains a figure | If yes, currency, unit and scope must be shown, or "not stated" |
