@@ -14,7 +14,7 @@ CODE = Path(__file__).resolve().parent
 
 # The code that decides what a passage looks like. It is part of the version, because a rule changed in
 # code changes the passages just as much as a rule changed in the settings file.
-SHARED_RULES = ("parsing/page_text.py", "parsing/readers.py", "parsing/tables.py", "parsing/doubt.py",
+SHARED_RULES = ("parsing/page_text.py", "parsing/readers.py", "parsing/tables.py", "parsing/doubt.py", "parsing/repair.py",
                 "parsing/continued.py", "parsing/headings.py", "parsing/assemble.py", "labels/units.py",
                 "labels/facts.py", "labels/passages.py", "chunking/tokens.py")
 # Only the method in use counts. Otherwise a fix to one method would make the others upload again.

@@ -7,8 +7,8 @@ readings are kept, and heading levels come from a separate rule and not from a l
 from collections import Counter
 
 from ..labels import units
-from ..records.store import MISSING_NUMBER, NO_HEADING, NO_TEXT, UNIT_CONFLICT
-from . import continued, doubt, headings, tables
+from ..records.store import MISSING_NUMBER, NO_HEADING, NO_TEXT, REBUILT, TWO_AMOUNTS, UNIT_CONFLICT
+from . import continued, doubt, headings, repair, tables
 from .page_text import squash
 
 READ = {"docling": tables.from_docling, "pdfplumber": tables.from_pdfplumber}
@@ -52,10 +52,19 @@ def _settle(table: dict, words, load, page: int, choice: dict) -> dict:
 
     The fallback's reading is shown only if it passes every check. If not, the default's is shown. The reasons stay
     in both cases, because a second parser that looks right is not proof.
+
+    Merged rows are split first, because that changes the least. A reading that was rebuilt gets a flag that says so, and
+    the reading before the change is kept as the other one.
     """
     doubts = doubt.check(table, words)
     shown, table["other_reading"] = table, None
-    if doubts and table["parser"] != choice["fallback_parser"]:
+    split = repair.split_rows(table, words) if TWO_AMOUNTS in doubts and words else None
+    remaining = doubt.check(split, words) if split else []
+    if split and not set(remaining) <= set(doubts) - {TWO_AMOUNTS}:
+        split = None
+    if split:
+        shown = {**split, "other_reading": {key: table[key] for key in ("parser", "columns", "rows", "raw_rows")}}
+    if doubts and not (split and not remaining) and table["parser"] != choice["fallback_parser"]:
         other = _same_place(table, load(choice["fallback_parser"], page), page, choice["fallback_parser"])
         if other:
             if table.get("carried", {}).get("columns") and not any(other["columns"]):
@@ -71,7 +80,7 @@ def _settle(table: dict, words, load, page: int, choice: dict) -> dict:
     found = units.find(shown)
     shown["units"] = found
     shown["reasons"] = list(dict.fromkeys(
-        shown["reasons"] + doubts + ([UNIT_CONFLICT] if found["conflict"] else [])))
+        shown["reasons"] + doubts + ([UNIT_CONFLICT] if found["conflict"] else []) + ([REBUILT] if shown.get("rebuilt") else [])))
     return shown
 
 

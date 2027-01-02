@@ -58,7 +58,7 @@ def _flags(records: Records) -> None:
     if not by_file:
         st.info("No flags.")
         return
-    st.markdown("Folio flags what may be wrong, and repairs nothing. Compare each flag with the original page.")
+    st.markdown("Folio flags what may be wrong. If it rebuilt a table, the flag says so. Compare each flag with the original page.")
     # Two files can have the same name, so the ID is shown where it is needed.
     names = [flags[0]["name"] for flags in by_file.values()]
     files = {name if names.count(name) == 1 else f"{name} ({file})": file for name, file in zip(names, by_file)}
@@ -83,6 +83,8 @@ def _readings(records: Records, flag: dict) -> None:
         return
     if found["title"]:
         st.html(passage_text.plain([found["title"]]))
+    if found.get("changed"):
+        st.html(passage_text.plain([f"Rebuilt by Folio: {found['changed']}. Every word comes from the page."]))
     for title, reading in (("What analysts see", found["shown"]), ("The other reading", found["other"])):
         st.markdown(f"**{title}**" + (f", read by {reading['parser']}" if reading else ""))
         st.html(passage_text.html(reading["text"], table=True) if reading else passage_text.plain(

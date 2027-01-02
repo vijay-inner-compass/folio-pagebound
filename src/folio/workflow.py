@@ -278,7 +278,8 @@ def reading(table: dict) -> dict:
     """Return what is kept of a flagged table for a reviewer: the reading that analysts see, and the other one if any."""
     other = table["other_reading"]
     return {"title": table["title"], "shown": {"parser": table["parser"], "text": as_text(table)},
-            "other": other and {"parser": other["parser"], "text": as_text({**other, "type": "table"})}}
+            "other": other and {"parser": other["parser"], "text": as_text({**other, "type": "table"})},
+            **({"changed": table["rebuilt"]} if table.get("rebuilt") else {})}
 
 
 def _keep(path: Path, identity: str) -> Path:

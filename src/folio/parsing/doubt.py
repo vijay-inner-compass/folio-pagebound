@@ -4,7 +4,8 @@ Covers FR-011 and FR-012, and data-model.md Flag.
 Adapted from the reference project. Changed: the reasons are a fixed list, a lost sign counts as a missing number,
 and each table is compared only with the page words inside its own area.
 
-Nothing here repairs a table. A wrong repair would look the same as a correct figure.
+Nothing here repairs a table. A wrong repair would look the same as a correct figure. See repair.py for the one case
+in which a table is rebuilt, always with a flag.
 """
 import re
 from collections import Counter
@@ -47,18 +48,20 @@ def holds_figures(table: dict) -> bool:
     return any(FIGURE.search(cell) for row in table["rows"] for cell in row[1:])
 
 
-def _two_amounts(table: dict) -> bool:
-    """Return True if a value cell holds two or more amounts, which means that rows or columns were merged."""
+def merged_rows(table: dict) -> list[int]:
+    """Return the numbers of the rows in which a value cell holds two or more amounts: rows or columns were merged."""
     notes = {match.group(0) for note in table["footnotes"] for match in [re.match(r"\(\d{1,2}\)", note["text"])] if match}
-    for row in table["rows"]:
+    found = []
+    for number, row in enumerate(table["rows"]):
         for cell in row[1:]:
             mark = re.search(r"\s*(\(\d{1,2}\))$", cell)
             if mark and mark.group(1) in notes and mark.start():
                 cell = cell[:mark.start()]  # the number of a note that the table really has
             cell = re.sub(SIGN, " ", cell)  # the letters of "Rs" and "US$" do not make the cell a text
             if not re.search(r"[A-Za-z]", cell) and not RANGE.search(cell) and len(AMOUNT.findall(cell)) > 1:
-                return True
-    return bool(table.get("uncertain_rows"))
+                found.append(number)
+                break
+    return found
 
 
 def _mixed_heading(table: dict) -> bool:
@@ -102,7 +105,7 @@ def check(table: dict, words: list[dict] | None = None) -> list[str]:
     comparison of numbers is skipped, and the other checks still run.
     """
     reasons = []
-    if _two_amounts(table):
+    if merged_rows(table) or table.get("uncertain_rows"):
         reasons.append(TWO_AMOUNTS)
     if _mixed_heading(table):
         reasons.append(MIXED_HEADING)

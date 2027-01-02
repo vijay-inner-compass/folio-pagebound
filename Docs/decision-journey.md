@@ -117,7 +117,7 @@ The question without an answer scored higher, so a high score does not mean that
 ### Every number can be right and the table still wrong
 On Wheeler PDF page 69, a parser joined three rows into one cell: `1,565 $ 47,899 $ 139,837` †. All the digits were correct and there was no error.
 
-**Decision:** two amounts in one cell make a table doubtful (FR-011). Doubtful tables are flagged, never repaired.
+**Decision:** two amounts in one cell make a table doubtful (FR-011). Doubtful tables are flagged, never silently repaired. Since 2 January 2027 Folio splits merged rows from the page's own words, always with a flag (T056).
 
 ### Flagging everything hides the real problems
 In the 10 filings, 124 of 461 tables state no unit nearby †. Five filings are extracts with no clear filing date.
@@ -253,7 +253,7 @@ Points 13 and 14 also changed the [scoring rules](../specs/001-folio/contracts/s
 | Did the constitution change? | Yes, three times. Each change has a version and a reason |
 | Why write a constitution first? | So that later choices can be checked against rules we agreed before we had results |
 | Why does Folio not say "no answer found"? | It cannot know. Scores for answerable and unanswerable questions overlap |
-| Why not correct a wrong table automatically? | A wrong repair looks the same as a right one |
+| Why not correct a wrong table automatically? | A wrong repair looks the same as a right one. The one exception, merged rows, is flagged and keeps its first reading |
 | Why show a doubtful table at all? | Hiding it would hide evidence. The flag tells the analyst to check the page |
 | Why 18 out of 25? | It is our own target. We set it before our experiments, and we explain any miss |
 | What happens if an upload fails? | The file shows as failed, results carry a warning, and a retry adds no duplicates |

@@ -130,6 +130,9 @@ Steps 4 to 7 can fail. The file then shows as failed with the reason, and a retr
   the page missing from the extracted table; missing column headings or period. The third check compares the
   table with page text read separately by pdfplumber, including brackets and minus signs. A table that the parser
   reads as plain text has lost its headings, so its page is flagged as "column headings or period missing".
+- **Merged rows** (T056): when Docling merges printed rows, Folio splits them into the lines on the page. It uses only the
+  words that pdfplumber reads there, and only if the numbers and signs are exactly the same. Otherwise the table stays as
+  it was. A split table keeps its flag, gets a second flag that says it was rebuilt, and its first reading is kept.
 - **Tables that continue**: headings and units are carried forward only when the second part is on the next
   page, has the same number of columns, and has a repeated title or a "continued" mark. Every page is listed.
   Otherwise the table is flagged. Incyte 42-43 has neither mark, so its expected result is a flag.

@@ -61,8 +61,9 @@ Filing, page, table ID if any, and one reason:
 - two units claim the same figure
 - unclear link between pages
 - page without text
+- table rebuilt by Folio from the words on the page
 
-A flag is never removed by the fallback parser.
+A flag is never removed, not by the fallback parser and not when a table is rebuilt.
 
 ## Records
 | Record | Fields |
@@ -77,7 +78,7 @@ A flag is never removed by the fallback parser.
 | Saved embedding | Key from model, embedding options (vector size and input type) and exact text; the vector. The settings version is not part of the key |
 
 **Readings of a flagged table** are kept by file ID, settings version and table ID: the title, what analysts see, and the other
-parser's reading if there is one. Like passages, they hold filing text and are not one of these records.
+parser's reading if there is one. For a rebuilt table, what was done and the reading before the change. Like passages, they hold filing text and are not one of these records.
 
 Logs hold IDs and counts only. Passages are kept in the same file, but are not one of these records, because they hold
 filing text.

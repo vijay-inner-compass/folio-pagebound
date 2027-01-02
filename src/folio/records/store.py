@@ -22,7 +22,8 @@ NO_HEADING = "column headings or period missing"
 UNIT_CONFLICT = "two units claim the same figure"
 UNCLEAR_LINK = "unclear link between pages"
 NO_TEXT = "page without text"
-REASONS = (TWO_AMOUNTS, MIXED_HEADING, MISSING_NUMBER, NO_HEADING, UNIT_CONFLICT, UNCLEAR_LINK, NO_TEXT)
+REBUILT = "table rebuilt by Folio from the words on the page"
+REASONS = (TWO_AMOUNTS, MIXED_HEADING, MISSING_NUMBER, NO_HEADING, UNIT_CONFLICT, UNCLEAR_LINK, NO_TEXT, REBUILT)
 
 # Which status may follow which. A failed file can only succeed by being processed again.
 # A finished file may be processed again, because its settings version or namespace data can need repair.

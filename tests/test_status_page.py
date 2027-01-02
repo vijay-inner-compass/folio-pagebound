@@ -80,6 +80,18 @@ def test_a_flag_is_shown_beside_its_page_with_the_readings(page, monkeypatch):
     assert not at.exception and "1,500 (40)" in shown(at) and "docling" in shown(at)
 
 
+def test_a_rebuilt_table_says_what_was_done(page, monkeypatch):
+    """Catches a repair that a reviewer cannot see."""
+    doubtful(page, monkeypatch)
+    records = page.records()
+    flag = next(f for f in records.all("flag") if f["table_id"])
+    place = (flag["file_id"], flag["settings_version"], flag["table_id"])
+    records.save_reading(*place, {**records.reading(*place), "changed": "2 rows were split into 3"})
+    at = page.show(AREA)
+    at.selectbox(key="flag").select(f"Page {flag['page']}, table {flag['table_id']}: {flag['reason']}").run()
+    assert not at.exception and "Rebuilt by Folio: 2 rows were split into 3" in shown(at)
+
+
 def test_every_flag_of_the_command_is_on_the_page(page, monkeypatch, capfd):
     """Catches a doubtful table that only the command shows."""
     doubtful(page, monkeypatch)

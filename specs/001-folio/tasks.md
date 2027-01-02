@@ -256,8 +256,9 @@ builds Phases 3 to 7.
 - [X] T052 [P] [US4] Write `tests/test_headings.py` with made-up headings: main, sub and unclear, each with its basis of numbering, position or font (`data-model.md` `Passage.heading level`). Add an empty function for Vijay to fill in `src/folio/parsing/headings.py`. **New · AI 1 min**
 - [ ] T053 [US4] The heading rule in `src/folio/parsing/headings.py`, checked against the expected levels for Medallion 28-29 and Armadale 32-33. **Written by the assistant, by Vijay's decision of 2027-01-02. All 12 expected levels pass.** Still open: Vijay reviews it and explains how it works in his own words in a new `Docs/parsing-and-chunking-report.md`. The README then says so (T080). **Hand · 2 Jan · 45 min**
 - [X] T054 [US4] Create `src/folio/evaluation/parsers.py`: compare both parsers with Vijay's expected values on the plan's pages, for reading order, headings, tables, continuing tables and footnotes (FR-027). Save page images in `artifacts/`. Propose a different page to test each fix (FR-061). Test in `tests/test_parser_check.py`, with made-up pages, that a wrong value, a lost sign and a wrong order are all reported. Run the heading part again after T053. **Reused (REF `parser_check.py`) · AI 2 min**
-- [ ] T055 [US4] Choose the two parsing failures to show, approve the test pages for their fixes, and confirm the default parser. Record it in `Docs/parsing-and-chunking-report.md`. **Hand · 2 Jan · 10 min**
-- [ ] T056 [US4] Fix the two failures in `src/folio/parsing/` and test each fix on its approved page. Add an offline test with made-up figures in `tests/test_parsing_fixes.py`. **New · AI 2 min**
+- [X] T055 [US4] Choose the two parsing failures to show, approve the test pages for their fixes, and confirm the default parser. Record it in `Docs/parsing-and-chunking-report.md`. **Hand · 2 Jan · 10 min**
+- [X] T056 [US4] Fix the two failures in `src/folio/parsing/` and test each fix on its approved page. Add an offline test with made-up figures in `tests/test_parsing_fixes.py`. **New · AI 2 min**
+  - Result on 2027-01-02: the fix for merged rows is kept. The fix for shaded tables failed, and was undone. See `Docs/parsing-and-chunking-report.md`.
 
 **Chunking**
 

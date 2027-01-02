@@ -60,6 +60,20 @@ Still not recognised:
   filing is processed again.
 - **A removed filing comes back at the next run** if its PDF is still in the intake folder. `folio remove` says so.
 
+## Reading tables
+
+- **A shaded table can be unreadable for the fallback parser (Weis 4).** pdfplumber reads each shaded row as a table of its
+  own, without headings, so it cannot help when Docling is doubtful. One fix was tried and undone: it failed on its test
+  page (BCB 8), and on other pages it lost dates and units from headings (BCB 25 and 27) and cut row names in half
+  (Atreca 85). The table stays flagged.
+- **Heading lines can be mixed into the first row (Weis 4).** That row then has the wrong name, so a search for it may fail.
+  The table is flagged.
+- **Merged rows are not always split (Wheeler 69).** Folio splits them only if every word fits. On this page Docling lost
+  some currency signs, so the last three rows, with two totals, stay merged. The table is flagged.
+- **A heading over several columns can be cut in two (Wheeler 69).** The figures are right, but the heading of each column is
+  incomplete.
+- **A page that is printed sideways is not read correctly (Medallion 26).** The table is flagged.
+
 ## Types of filing
 
 - Folio knows annual and quarterly reports. Any other type goes to a person.
