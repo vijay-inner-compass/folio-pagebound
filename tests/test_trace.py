@@ -53,7 +53,7 @@ def test_a_confirmed_company_shows_the_person_time_and_page(desk):
 def test_a_child_is_shown_apart_from_its_sub_section(desk):
     """Catches a trace that does not show which small piece was found."""
     rules = settings.load()
-    rules["default"]["chunking"] = {"method": "parent_child", "size": 512}
+    rules["default"]["chunking"] = {"method": "parent_child", "size": 512, "shown": 2048}
     desk.add()
     run = desk.run(rules)["widgets.pdf"]
     records = desk.records()

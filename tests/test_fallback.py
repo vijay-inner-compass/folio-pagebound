@@ -6,7 +6,7 @@ figures are made up.
 from conftest import docling_document, plumber_page
 
 from folio.parsing import assemble, headings
-from folio.records.store import MISSING_NUMBER, NO_HEADING, NO_TEXT, TWO_AMOUNTS
+from folio.records.store import MISSING_NUMBER, NO_HEADING, NO_TEXT, REASONS, TWO_AMOUNTS, UNIT_UNCLEAR
 
 CHOICE = {"parser": "docling", "fallback_parser": "pdfplumber"}
 MERGED = docling_document(("heading", "Made-up debt"),
@@ -108,3 +108,24 @@ def test_sub_headings_sit_under_their_main_heading(monkeypatch):
     page = docling_document(("heading", "Main one"), ("heading", "Sub"), ("text", "A"), ("heading", "Main two"), ("text", "B"))
     paths = {b["text"]: b["section_path"] for b in build(page, plumber_page())["blocks"]}
     assert paths["A"] == ["Main one", "Sub"] and paths["B"] == ["Main two"]
+
+
+def test_a_heading_used_again_lower_on_a_page_starts_its_own_section():
+    """Catches later pages that carry the name of the section before, because a repeated heading was skipped."""
+    filler = [("text", "Made-up words that fill the page and say nothing about any figure at all.")]
+    pages = [docling_document(("heading", "Made-up Notes"), *filler * depth, ("heading", "Reserve for Losses"), *filler,
+                              ("heading", "Loans to Directors"), *filler) for depth in (2, 9, 5)]
+    pages.append(docling_document(("heading", "Made-up Notes"), *filler, ("heading", "Reserve for Losses"), *filler))
+    pages.append(docling_document(("heading", "Made-up Notes"), *filler))
+    built = assemble.build(lambda parser, page: pages[page - 1] if parser == "docling" else plumber_page(), 5, CHOICE)
+    last = [b for b in built["blocks"] if b["page"] == 5 and b["type"] == "paragraph"][0]
+    assert "Reserve for Losses" in last["section_path"][-1]
+    assert [b["type"] for b in built["blocks"] if b["text"] == "Made-up Notes"] == ["heading"] + ["page_header"] * 4
+
+
+def test_half_a_unit_in_the_headings_flags_the_table():
+    """Catches a table whose unit cannot be read, shown without a word about it."""
+    page = docling_document(("heading", "Made-up cash"),
+                            ("table", [["Item", "2022", "2021 Thousands)"]], [["Cash", "1,500", "1,400"]]))
+    built = assemble.build(lambda parser, n: page if parser == "docling" else plumber_page(), 1, CHOICE)
+    assert UNIT_UNCLEAR in [flag["reason"] for flag in built["flags"]] and UNIT_UNCLEAR in REASONS

@@ -7,7 +7,7 @@ main setting is missing from this guide.
 
 - Folio makes a **settings version** from the rules that affect passages, and from the code for those rules. A new
   version means that every filing is processed again, and new records replace the old ones.
-- **The parsing settings are final since 2 January 2027** (version `ad1a135f2a`). Ask Vijay Kulkarni before any change that gives a
+- **The parsing settings are final since 2 January 2027** (version `5030cfe8aa`, after five changes that Vijay approved when reading the samples). Ask Vijay Kulkarni before any change that gives a
   new version.
 - A new version is not approved. Analysts cannot rely on it until Vijay Kulkarni approves it (FR-049).
 - `approval`, `samples_approval`, `limits`, `index` and `search` do not change the version, because they do not change any passage.
@@ -34,6 +34,7 @@ main setting is missing from this guide.
 | `chunking.size` | The most tokens in a passage of text | 512 (Q4) |
 | `chunking.overlap` | Tokens repeated from the passage before. Only for `even` | 64 (Q4), so that a sentence at a cut is whole in one of the two |
 | `chunking.very_small` | Pieces below this size are joined, but only under the same main heading. Only for `structure` | 50 (Q4) |
+| `chunking.shown` | The most tokens of a sub-section that a reader sees, around the piece that was found. Only for `parent_child` | 2,048. Approved by Vijay on 2027-01-02, before any score. The longest sub-section had 7,671 |
 | `labels.embedded` | Whether the labels are sent to the model with the text. They are always stored and shown | `false` only in E1, to measure what labels add (FR-029) |
 
 ### Inside `recognition`

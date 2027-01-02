@@ -8,6 +8,7 @@ import re
 
 from ..chunking import even, parent_child, structure
 from ..parsing.doubt import FIGURE
+from ..parsing.page_text import whole_words
 from . import facts as find_facts
 from . import units
 
@@ -21,26 +22,29 @@ LONGEST_HEADINGS = 300
 LONGEST_INPUT = 2048  # what the approved model accepts; the caller gives the number from the settings
 
 
-def _cut(blocks: list[dict], chunking: dict, longest: int) -> tuple[list[dict], list[dict]]:
-    """Return (chunks, sub-sections) by the chosen method. Only parent-child has sub-sections."""
+def _cut(blocks: list[dict], chunking: dict, longest: int) -> tuple[list[dict], dict]:
+    """Return (chunks, what is shown around them) by the chosen method. Only parent-child has sub-sections."""
     if chunking["method"] == "parent_child":
-        return parent_child.cut(blocks, chunking["size"], longest)
+        return parent_child.cut(blocks, chunking["size"], longest, chunking["shown"])
     if chunking["method"] == "structure":
-        return structure.cut(blocks, chunking["size"], chunking["very_small"], longest), []
-    return even.cut(blocks, chunking["size"], chunking["overlap"]), []
+        return structure.cut(blocks, chunking["size"], chunking["very_small"], longest), {}
+    return even.cut(blocks, chunking["size"], chunking["overlap"]), {}
 
 
-def _sub_section_id(file_id: str, settings_version: str, number: int) -> str:
-    """Return the ID of a sub-section. The same input always gives the same ID."""
-    return f"{file_id}-{settings_version}-s{number:05d}"
+def _sub_section_id(file_id: str, settings_version: str, number: int, *part: int) -> str:
+    """Return the ID of a sub-section, or of the part between two of its blocks. The same input gives the same ID."""
+    return f"{file_id}-{settings_version}-s{number:05d}" + "".join(f"-{block:03d}" for block in part)
 
 
 def sub_sections(blocks: list[dict], facts: dict, file_id: str, settings_version: str, options: dict,
                  longest: int = LONGEST_INPUT) -> list[dict]:
-    """Return the sub-sections that a reader is shown, with the same labels as a passage. Empty for other methods."""
-    return [{**_describe(parent, facts), "sub_section_id": _sub_section_id(file_id, settings_version, number),
-             "file_id": file_id, "settings_version": settings_version}
-            for number, parent in enumerate(_cut(blocks, options["chunking"], longest)[1])]
+    """Return the sub-sections, and the parts shown of long ones, with the same labels as a passage.
+
+    Labels, pages and tables are those of the part, so they fit what the reader sees. Empty for other methods.
+    """
+    return [{**_describe(parent, facts), "sub_section_id": _sub_section_id(file_id, settings_version, *key),
+             "file_id": file_id, "settings_version": settings_version, "cut": parent.get("cut", False)}
+            for key, parent in _cut(blocks, options["chunking"], longest)[1].items()]
 
 
 def build(blocks: list[dict], facts: dict, file_id: str, settings_version: str, options: dict,
@@ -57,9 +61,12 @@ def build(blocks: list[dict], facts: dict, file_id: str, settings_version: str, 
     made = []
     for position, chunk in enumerate(_cut(blocks, options["chunking"], longest)[0], start=1):
         passage = _describe(chunk, facts)
+        shown = chunk.get("shown")
         passage.update(record_id=f"{file_id}-{settings_version}-{position:05d}", file_id=file_id,
                        settings_version=settings_version, position=position, part=chunk.get("part"),
-                       parent_id=_sub_section_id(file_id, settings_version, chunk["parent"]) if "parent" in chunk else None)
+                       parent_id=_sub_section_id(file_id, settings_version, chunk["parent"]) if "parent" in chunk else None,
+                       shown_id=_sub_section_id(file_id, settings_version, *shown) if shown else None,
+                       cut="parent" in chunk and not shown)
         passage["embedded_text"] = passage["original_text"]
         if options["labels"]["embedded"]:
             passage["embedded_text"] = "\n\n".join(filter(None, (
@@ -141,14 +148,14 @@ def _labels(passage: dict, has_text: bool) -> str:
     if has_text and passage["filing_year"]:
         lines[0] += f" | Filing year: {passage['filing_year']}"
     if passage["section_path"]:
-        lines.append("Section: " + " > ".join(part[:LONGEST_TITLE] for part in passage["section_path"]))
+        lines.append("Section: " + " > ".join(whole_words(part, LONGEST_TITLE) for part in passage["section_path"]))
     for table in passage["tables"]:
-        title = f"Table: {table['title'][-LONGEST_TITLE:]} | " if table["title"] else ""
+        title = f"Table: {whole_words(table['title'], LONGEST_TITLE, end=True)} | " if table["title"] else ""
         lines.append(f"{title}Table periods: {'; '.join(table['periods']) or 'not stated'}")
         if table["carried"]:
             words = ": ".join(filter(None, (table["carried"]["title"],
                                             table["headings"] if table["carried"]["columns"] else "")))
-            lines.append(f"From page {table['carried']['page']}: {words[:LONGEST_HEADINGS]}")
+            lines.append(f"From page {table['carried']['page']}: {whole_words(words, LONGEST_HEADINGS)}")
     if passage["units"]:
         lines.append("Units: " + "; ".join(passage["units"]))
     if passage["scope"]:

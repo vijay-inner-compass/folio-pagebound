@@ -28,6 +28,7 @@ from . import evidence, score
 CAUSES = ("Parsing", "Chunking", "Labelling", "Search", "Golden answer in doubt")  # contracts/scoring-rules.md
 ALL_QUESTIONS, QUICK = 30, 5
 SAMPLE_FILINGS, SAMPLES = 3, 5  # for each method, so 45 passages in all
+CUT = " (cut: only the part around the passage)"  # a sample says when a reader does not see the whole sub-section
 CHECK = "python -m folio.evaluation.evidence check"
 
 
@@ -143,7 +144,7 @@ def _save_samples(path: Path, identity: str, blocks: list[dict], about: dict, me
         say(note)
     text = [f"{path.name}, {method}, settings version {given[3]}", *notes]
     for passage, reasons in picked:
-        parent = parents.get(passage["parent_id"])
+        parent = parents.get(passage["shown_id"])
         text += ["", f"=== Passage {passage['record_id']} ({', '.join(reasons)})",
                  f"Kind: {passage['kind']}. Pages: {', '.join(map(str, passage['pages']))}. "
                  f"Tokens: {count(passage['original_text'])}", "--- Added by Folio", passage["added_text"],
@@ -151,8 +152,10 @@ def _save_samples(path: Path, identity: str, blocks: list[dict], about: dict, me
         if passage["added_below"]:
             text += ["--- Added by Folio, below the text", passage["added_below"]]
         if parent:
-            text += [f"--- Shown to the reader: the sub-section, pages {', '.join(map(str, parent['pages']))}",
-                     parent["original_text"]]
+            text += [f"--- Shown to the reader: the sub-section{CUT if parent['cut'] else ''}, pages "
+                     f"{', '.join(map(str, parent['pages']))}. Tokens: {count(parent['original_text'])}", parent["original_text"]]
+        elif passage["cut"]:
+            text += [f"--- Shown to the reader: only the passage above{CUT}"]
     folder = paths.ARTIFACTS / "samples"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{path.stem}-{method}.txt").write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -166,7 +169,7 @@ def _pick(made: list[dict], parents: dict) -> tuple[list[tuple[dict, list[str]]]
     The others are spread evenly over the rest.
     """
     kinds = {"with a table": lambda p: p["kind"] == "table", "with a footnote": lambda p: p["has_footnotes"],
-             "over two pages": lambda p: len(parents.get(p["parent_id"], p)["pages"]) > 1}
+             "over two pages": lambda p: len(parents.get(p["shown_id"], p)["pages"]) > 1}
     picked, absent = {}, []
     for what, fits in kinds.items():
         found = [p for p in made if fits(p)]

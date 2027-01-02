@@ -230,13 +230,25 @@ def test_confirmed_by_a_person_is_shown_only_for_a_confirmed_company(desk):
 def test_parent_child_shows_the_sub_section_of_each_child(desk, monkeypatch):
     """Catches a small piece shown without the text around it (FR-028)."""
     rules = settings.load()
-    rules["default"]["chunking"] = {"method": "parent_child", "size": 512}
+    rules["default"]["chunking"] = {"method": "parent_child", "size": 512, "shown": 2048}
     desk.add()
     run = desk.run(rules)["widgets.pdf"]
     records = desk.records()
     child = next(p for p in records.passages(run["file_id"], run["settings_version"]) if p["kind"] == "table")
     result = search.describe(records, child["record_id"], "trial")
     assert result["record_id"] == child["record_id"] and len(result["text"]) > len(child["original_text"])
+
+
+def test_a_cut_sub_section_says_so(desk):
+    """Catches a reader who takes a part of a section for the whole."""
+    rules = settings.load()
+    rules["default"]["chunking"] = {"method": "parent_child", "size": 512, "shown": 20}
+    desk.add()
+    run = desk.run(rules)["widgets.pdf"]
+    records = desk.records()
+    results = [search.describe(records, p["record_id"], "trial")
+               for p in records.passages(run["file_id"], run["settings_version"])]
+    assert any(r["cut_short"] for r in results)
 
 
 def test_a_result_that_is_not_on_this_computer_is_not_hidden(desk):

@@ -104,3 +104,14 @@ def test_a_filing_without_a_company_cannot_be_labelled():
     """Catches passages that nobody can trace to a company."""
     with pytest.raises(ValueError):
         build(paragraph("A."), facts={**FACTS, "company": None})
+
+
+def test_long_titles_in_labels_are_cut_at_a_whole_word():
+    """Catches a label that starts or ends in the middle of a word."""
+    made = a_table([["Item"], ["2022"]], [["Cash", "1,500"]], title="Opening " + "consolidated " * 20 + "balances",
+                 carried={"page": 1, "title": "Opening " + "consolidated " * 40, "columns": False})
+    added = build(made)[0]["added_text"]
+    title = added.split("Table: ")[1].split(" | ")[0]
+    carried = added.split("From page 1: ")[1].split("\n")[0]
+    assert len(title) <= passages.LONGEST_TITLE and set(title.split()) == {"consolidated", "balances"}
+    assert len(carried) <= passages.LONGEST_HEADINGS and set(carried.split()) == {"Opening", "consolidated"}

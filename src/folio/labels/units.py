@@ -36,6 +36,9 @@ KINDS = [
 ]
 # "In thousands, except per share data": the exception is not the unit of the other figures.
 EXCEPTION = re.compile(r",?\s*\bexcept\b.*", re.I | re.S)
+# Half a unit at the end or the start of a heading: "(In" or "(Dollars in", and "Thousands)" or "millions, except ...)".
+OPENS = re.compile(r"\((?:[\w.$£€₹]+\s+){0,3}in\s*$", re.I)
+CLOSES = re.compile(r"^([^()]*?)\b((?:thousands|millions|billions|crores?|lakhs?|lacs)\b[^()]*\))", re.I)
 CHANGE = re.compile(r"change|variance|increase|decrease|growth", re.I)
 BASIC = re.compile(r"^\W*(?:basic|diluted)\b", re.I)
 
@@ -102,13 +105,46 @@ def _rows(table: dict) -> list:
     return result
 
 
+def _whole_headings(columns: list[list[str]]) -> tuple[list[str], bool]:
+    """Return the words of each heading, with a unit that was split over neighbouring columns joined again.
+
+    One closing half can stand above several columns, as the parser repeats it. Also returns True if a half is left
+    without its other half. Nothing is guessed for it. The headings of the table itself stay as printed.
+    """
+    columns, left = [list(parts) for parts in columns], False
+
+    def closing(c: int) -> int | None:
+        """Return which part of a heading is a closing half, or None. A whole unit in one heading is not a half."""
+        if c >= len(columns):
+            return None
+        return next((n for n, part in enumerate(columns[c])
+                     if CLOSES.match(part) and not (n and OPENS.search(columns[c][n - 1]))), None)
+
+    for c in range(len(columns)):
+        if columns[c] and OPENS.search(columns[c][-1]):
+            opening, place = columns[c][-1], closing(c + 1)
+            if place is None:
+                left = True
+                continue
+            half = CLOSES.match(columns[c + 1][place])[2]
+            unit, after = f"{OPENS.search(opening)[0].strip()} {half}", c + 1
+            columns[c][-1] = f"{opening} {half}"
+            while (place := closing(after)) is not None and CLOSES.match(columns[after][place])[2] == half:
+                columns[after][place] = CLOSES.sub(lambda found: found[1] + unit, columns[after][place])
+                after += 1
+        elif closing(c) is not None:
+            left = True
+    return [" ".join(parts) for parts in columns], left
+
+
 def find(table: dict) -> dict:
     """Return the units of a table.
 
     The result has: main (words or None) and main_from ("title", "sentence before" or "headings"), columns and rows
-    (own units), found (every unit, as printed) and conflict (True if two units claim the same figure).
+    (own units), found (every unit, as printed), conflict (True if two units claim the same figure) and unclear (True
+    if the headings hold only half a unit, and the table does not state it elsewhere).
     """
-    headings = [" ".join(parts) for parts in table["columns"]]
+    headings, half = _whole_headings(table["columns"])
     columns = [next(iter(kinds(text)), None) if i else None for i, text in enumerate(headings)]
     for c in range(1, len(columns)):
         columns[c] = columns[c] or _signs([row[c] for row in table["rows"] if c < len(row)])
@@ -148,7 +184,7 @@ def find(table: dict) -> dict:
     used = [main] + [u for u in columns if u] + [u for u in rows if u and u != "unclear"]
     return {"main": main[1] if main else None, "main_from": source, "columns": columns, "rows": rows,
             "found": list(dict.fromkeys(u[1] for u in used if u)), "clashes": clashes,
-            "conflict": conflict or bool(clashes)}
+            "conflict": conflict or bool(clashes), "unclear": half and not main}
 
 
 def _clash(row: tuple, column: tuple, heading: str) -> bool:

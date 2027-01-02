@@ -2,6 +2,7 @@
 
 Covers FR-009, FR-010 and rule III: values, signs and headings stay exactly as in the filing. All figures are made up.
 """
+import pytest
 from conftest import docling_document, plumber_page
 
 from folio.parsing import tables
@@ -106,3 +107,28 @@ def test_a_line_that_gives_crore_or_lakh_is_not_the_title():
                                 ("table", [["", "2022"]], [["Cash", "1,500"]]))
         found = tables.from_docling(page, 1)[-1]
         assert found["title"] == "Made-up balances" and unit in found["title_lines"]
+
+
+@pytest.mark.parametrize("line", ["____________________", "- - - - - - -", "———————"])
+def test_a_line_of_dashes_does_not_part_a_table_from_its_notes(line):
+    """Catches a note lost because the filing prints a short line above it."""
+    blocks = tables.from_docling(docling_document(
+        ("table", [["Item", "2022"]], [["Cash (1)", "1,500"]]), ("text", line), ("text", "(1) Includes restricted cash.")), 1)
+    assert [note["text"] for note in only_table(blocks)["footnotes"]] == ["(1) Includes restricted cash."]
+    assert blocks[1]["footnote_of"] == only_table(blocks)["id"], "the line is no passage of its own"
+
+
+def test_a_line_of_dashes_above_other_text_links_nothing():
+    """Catches ordinary text taken for a note, because a line stands above it."""
+    blocks = tables.from_docling(docling_document(
+        ("table", [["Item", "2022"]], [["Cash (1)", "1,500"]]), ("text", "________"), ("text", "Cash rose this year."),
+        ("text", "(1) A list that starts later.")), 1)
+    assert only_table(blocks)["footnotes"] == [] and not any("footnote_of" in b for b in blocks)
+
+
+def test_a_long_title_is_cut_at_a_whole_word():
+    """Catches a title that starts in the middle of a word."""
+    words = "Made-up " + "consolidated " * 40 + "balances"
+    title = only_table(tables.from_docling(docling_document(
+        ("heading", words), ("table", [["Item", "2022"]], [["Cash", "1,500"]])), 1))["title"]
+    assert len(title) <= tables.LONGEST_TITLE and set(title.split()) == {"consolidated", "balances"}

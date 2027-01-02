@@ -12,7 +12,7 @@
     "labels": {"embedded": true}
   },
   "E4": {
-    "chunking": {"method": "parent_child", "size": 512},
+    "chunking": {"method": "parent_child", "size": 512, "shown": 2048},
     "labels": {"embedded": true}
   }
 }

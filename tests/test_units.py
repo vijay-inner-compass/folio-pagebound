@@ -73,3 +73,33 @@ def test_units_in_ordinary_text():
     """Catches a unit missing from commentary that states it, or "in" read as a unit."""
     assert units.in_text("Sales were $5.1 million, up 3%, in the region.") == ["million", "%"]
     assert units.in_text("In the region, nothing changed.") == []
+
+
+def test_a_unit_split_over_neighbouring_headings_is_joined():
+    """Catches figures without "in thousands", because the parser put its two halves in two columns."""
+    columns = [[], ["June 30,", "2022", "(In"], ["June 30,", "2022", "Thousands)"], ["June 30,", "2021", "Thousands)"]]
+    found = units.find(table(columns, [["Cash", "1,500", "40", "30"]]))
+    assert found["main"] == "In Thousands" and found["main_from"] == "headings" and not found["unclear"]
+    assert units.of(found, 0, 1) == units.of(found, 0, 3) == "In Thousands"
+    pair = units.find(table([[], ["2022", "(Dollars in"], ["2021", "millions)"]], [["Cash", "1,500", "40"]]))
+    assert pair["main"] == "Dollars in millions"
+
+
+def test_half_a_unit_without_its_other_half_is_unclear():
+    """Catches half a unit that is ignored, or completed by a guess."""
+    for columns in ([[], ["2022"], ["2021", "Thousands)"]], [[], ["2022", "(In"], ["2021"]],
+                    [[], ["2022", "(In"], ["2021"], ["2020", "Thousands)"]]):
+        found = units.find(table(columns, [["Cash", "1,500", "40", "30"][:len(columns)]]))
+        assert found["unclear"] and found["main"] is None
+
+
+def test_half_a_unit_is_not_unclear_if_the_title_states_the_unit():
+    """Catches a flag on a table whose unit is printed in full elsewhere."""
+    found = units.find(table([[], ["2022"], ["2021", "thousands)"]], [["Cash", "1,500", "40"]], title="Cash (in thousands)"))
+    assert found["main"] == "in thousands" and not found["unclear"]
+
+
+def test_other_brackets_in_headings_are_not_a_unit():
+    """Catches a false flag on a heading such as "(unaudited)", or on a note mark."""
+    for words in ("(unaudited)", "Total (1)", "(restated", "see note 4)"):
+        assert not units.find(table([[], ["2022", words], ["2021"]], [["Cash", "1,500", "40"]]))["unclear"]

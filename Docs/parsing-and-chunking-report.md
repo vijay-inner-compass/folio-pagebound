@@ -63,3 +63,29 @@ final.
 | **Total** | **168** | **172** | **4** |
 
 No flag was removed. No table changed without the flag "table rebuilt by Folio from the words on the page".
+
+## Changes after the first reading of the samples
+
+Vijay Kulkarni read the samples on 2 January 2027, did not approve them, and approved five changes before any experiment upload or
+score. Each had one attempt. The parser check gives the same results as before.
+
+| Change | What it does | Effect on the 10 filings |
+|---|---|---|
+| Repeated headings | A heading is a page header only in nearly the same place, at the top or bottom, on three or more pages | 17 headings are sections again, in ARCA, Armadale, Atreca, BCB, Medallion and Trinity |
+| Line above footnotes | A line of underscores or dashes does not part a table from its notes | 24 footnotes linked to 11 tables of BCB |
+| Split unit | "(In" and "Thousands)" in neighbouring headings are joined | BCB 29 now shows "In Thousands". BCB 9 has only the second half, so it is flagged |
+| Long sub-sections | At most 2,048 tokens are shown, around the piece that was found | See below |
+| Long titles | Cut at a whole word | Labels no longer start in the middle of a word |
+
+Flags: 172 before and 173 after. The new one is BCB 9, "unit in the headings is not clear". No flag was removed.
+
+**Tokens shown to the reader**, as Folio estimates them, without labels. Each passage that a search can find counts once:
+
+| Method | Passages | Average | Largest |
+|---|---|---|---|
+| Even-sized (E1 and E2) | 1,769 | 430 | 512 |
+| Structure-aware (E3) | 2,831 | 256 | 1,545 |
+| Parent-child (E4) | 5,864 | 941 | 2,048 |
+| Parent-child before the limit | 5,864 | 1,294 | 7,671 |
+
+With the limit, 1,185 of the 5,864 pieces show only a part of their sub-section.

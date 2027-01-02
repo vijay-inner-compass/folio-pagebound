@@ -2,7 +2,7 @@
 
 ## Every search shows
 - "These are the closest passages, not an answer."
-- Three passages, closest first. For parent-child, each child's sub-section in the same order.
+- Three passages, closest first. For parent-child, each child's sub-section in the same order, at most 2,048 tokens of it.
 - The known weaknesses, in a section that opens on click.
 - "Not approved yet. Do not rely on these results.", until the setup is approved.
 

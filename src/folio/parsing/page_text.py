@@ -61,3 +61,17 @@ def squash(text: str) -> str:
     losing one changes the meaning of a figure.
     """
     return re.sub(r"\s+", "", DOT_LEADERS.sub(" ", text.translate(PLAIN))).lower()
+
+
+def whole_words(text: str, longest: int, end: bool = False) -> str:
+    """Return at most this many characters, without a piece of a word. end=True keeps the end and not the start.
+
+    A single word that is longer than the limit is cut, because there is no better place.
+    """
+    if len(text) <= longest:
+        return text
+    if end:
+        kept = text[-longest:]
+        return (kept if text[-longest - 1].isspace() else (kept.split(maxsplit=1)[1:] or [kept])[0]).strip()
+    kept = text[:longest]
+    return (kept if text[longest].isspace() else (kept.rsplit(maxsplit=1)[:-1] or [kept])[0]).strip()

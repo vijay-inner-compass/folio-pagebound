@@ -7,7 +7,7 @@ readings are kept, and heading levels come from a separate rule and not from a l
 from collections import Counter
 
 from ..labels import units
-from ..records.store import MISSING_NUMBER, NO_HEADING, NO_TEXT, REBUILT, TWO_AMOUNTS, UNIT_CONFLICT
+from ..records.store import MISSING_NUMBER, NO_HEADING, NO_TEXT, REBUILT, TWO_AMOUNTS, UNIT_CONFLICT, UNIT_UNCLEAR
 from . import continued, doubt, headings, repair, tables
 from .page_text import squash
 
@@ -80,7 +80,8 @@ def _settle(table: dict, words, load, page: int, choice: dict) -> dict:
     found = units.find(shown)
     shown["units"] = found
     shown["reasons"] = list(dict.fromkeys(
-        shown["reasons"] + doubts + ([UNIT_CONFLICT] if found["conflict"] else []) + ([REBUILT] if shown.get("rebuilt") else [])))
+        shown["reasons"] + doubts + ([UNIT_CONFLICT] if found["conflict"] else [])
+        + ([UNIT_UNCLEAR] if found["unclear"] else []) + ([REBUILT] if shown.get("rebuilt") else [])))
     return shown
 
 
@@ -111,17 +112,17 @@ def _same_place(table: dict, saved: dict | None, page: int, parser: str) -> dict
 def _add_sections(pages: list[list[dict]], saved: list[dict | None]) -> None:
     """Give every block its section path and heading level. Changes the blocks in place.
 
-    The first time a running heading appears, it is a real heading. After that it only repeats, and would cut a
-    section into pieces at every page.
+    The first time a repeated page header appears, it is a real heading. After that it only repeats, and would cut a
+    section into pieces at every page. continued.link() has marked them.
     """
-    running, used = continued.running_headings(pages), set()
+    used = set()
     body_size = _body_size(saved)
     main = sub = None
     current = {"level": "unclear", "basis": None}
     for page, plumber in zip(pages, saved):
         for place, block in enumerate(page):
             text = squash(block["text"])
-            if block["type"] == "heading" and text in running and text in used:
+            if block["type"] == "heading" and block.get("repeated") and text in used:
                 block["type"] = "page_header"
             elif block["type"] == "heading":
                 used.add(text)

@@ -15,7 +15,7 @@ from folio.chunking.tokens import count
 from folio.labels import passages, units
 
 FACTS = {"company": "Made-up Inc.", "filing_year": "2022", "filing_date": None, "currency": "USD"}
-OPTIONS = {"chunking": {"method": "structure", "size": 60, "very_small": 12}, "labels": {"embedded": True}}
+OPTIONS = {"chunking": {"method": "structure", "size": 60, "very_small": 12, "shown": 2048}, "labels": {"embedded": True}}
 
 
 class Filing:

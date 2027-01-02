@@ -13,7 +13,7 @@ from ..storage import embed, index
 from .history import History
 
 NOT_STATED = "not stated"
-# Characters, about 10 pages. Only a very long sub-section of parent-child reaches it. The reader is told.
+# Characters, about 10 pages. Only a very long sub-section stored before the limit of parent-child reaches it. The reader is told.
 LONGEST_SHOWN = 30_000
 LONGEST_WAIT = 5  # seconds before each new try. An upload may wait for minutes, but a person in front of a page may not
 
@@ -71,8 +71,8 @@ def describe(records: Records, record_id: str, namespace: str) -> dict:
     if passage is None:
         return {"record_id": record_id, "missing": True}
     tables, text = passage["tables"], passage["original_text"]
-    cut_short = len(text) > LONGEST_SHOWN
-    if cut_short:
+    too_long = len(text) > LONGEST_SHOWN
+    if too_long:
         text = text[:LONGEST_SHOWN + 1].rpartition("\n")[0] or text[:LONGEST_SHOWN]  # never in the middle of a row
     return {
         "record_id": record_id, "missing": False, "file_id": passage["file_id"],
@@ -81,7 +81,8 @@ def describe(records: Records, record_id: str, namespace: str) -> dict:
         "file": records.names(passage["file_id"])[-1][0], "pages": passage["pages"], "period": _period(passage),
         "filing_date": passage["filing_date"] or NOT_STATED, "figure": passage["contains_a_figure"],
         "currency": passage["currency"] or NOT_STATED, "unit": _unit(passage), "other_units": _other_units(tables),
-        "scope": "; ".join(passage["scope"]) or NOT_STATED, "text": text, "cut_short": cut_short,
+        "scope": "; ".join(passage["scope"]) or NOT_STATED, "text": text,
+        "cut_short": too_long or passage.get("cut", False),
         "added": "\n".join(filter(None, (passage["added_text"], passage["added_below"]))),
         "kind": "Table" if passage["kind"] == "table" else "Commentary", "table_ids": [t["table_id"] for t in tables],
         "flags": _flags(records, passage), "warnings": _warnings(records, passage, namespace)}

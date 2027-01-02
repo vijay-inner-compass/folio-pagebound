@@ -136,6 +136,10 @@ Steps 4 to 7 can fail. The file then shows as failed with the reason, and a retr
 - **Tables that continue**: headings and units are carried forward only when the second part is on the next
   page, has the same number of columns, and has a repeated title or a "continued" mark. Every page is listed.
   Otherwise the table is flagged. Incyte 42-43 has neither mark, so its expected result is a flag.
+- **Repeated page headers** (2027-01-02): a heading is a repeated header only if it is printed in nearly the same place at the
+  top or bottom of the page, on at least three pages. The place may differ by 4% of the page height, within the top or
+  bottom fifth. The same words in another place are a real heading.
+- **Footnotes below a line**: a line of only underscores or dashes between a table and its notes does not separate them.
 - **Heading levels**: Docling gives main headings and sub-headings the same level. A separate rule finds the level
   from numbering, position and font in the PDF. If the level is unclear, that is recorded and not guessed. Folio
   keeps two levels, so a third level counts as a sub-heading. By Vijay's decision of 2027-01-02, the assistant writes this rule, and Vijay reviews and explains it. It is tested on Medallion 28-29 and Armadale 32-33.
@@ -165,7 +169,7 @@ each fix is tested on a different page that Engineering proposes and Vijay appro
 | Pieces under 50 tokens | Not applicable | Joined only under the same main heading | Not joined |
 | Tables | May be cut | One table, one chunk | One table, one child |
 | Searched | Chunk | Chunk | Child |
-| Shown | Chunk | Chunk | The child's sub-section |
+| Shown | Chunk | Chunk | The child's sub-section, at most 2,048 tokens of it |
 
 In structure-aware and parent-child:
 
@@ -179,6 +183,13 @@ In structure-aware and parent-child:
 - Footnote text goes in the table's chunk, below the table. Metadata holds only `has_footnotes` and the page. A
   split part carries the footnotes its rows use, or all of them if that is unclear.
 
+In parent-child, a sub-section over 2,048 tokens is not shown whole (approved by Vijay on 2027-01-02, before any score):
+
+- Folio starts with the paragraph or table of the child, and adds the one before and the one after in turn, while they fit.
+- It cuts only between paragraphs or tables. A table and its footnotes stay together.
+- Labels, pages and flags are those of the part shown, and the reader is told that it is cut.
+- If the child's own paragraph or table is over the limit, only the child is shown. None of the 10 filings has such a case.
+
 Every experiment records chunk count, sizes, overlap and any cut-off text. Pinecone cuts long input silently by
 default, so the plan sets it to return an error instead.
 
@@ -186,7 +197,9 @@ default, so the plan sets it to return an error instead.
 
 - Fixed rules write the labels: company, period, section path, table title, units, and scope when stated. No AI
   model is used.
-- Labels are embedded with the text, and also stored separately and marked as added.
+- Labels are embedded with the text, and also stored separately and marked as added. A long title is cut at a whole word.
+- **A unit split over neighbouring column headings**, such as "(In" and "Thousands)", is joined. If one half has no other
+  half, and the table states no unit elsewhere, the table is flagged. The headings stay as printed.
 - **Company**: taken from the line "Exact name of registrant". Without that line, it is accepted only if the first three
   pages and the headings agree on one company, and no other company is named as often. Otherwise the filing needs review.
 - **Company confirmed by a person** (FR-073): `folio confirm FILE --company NAME --page N --by PERSON`.
@@ -286,7 +299,7 @@ default, so the plan sets it to return an error instead.
 > on paragraph questions, and two children from one section can use up two of the three places.
 
 *Planning note, not part of the prediction:* under the official score, parent-child can also win on table
-questions. It shows the whole sub-section, so text around the table may complete the evidence. The child-only score
+questions. It shows the sub-section, up to 2,048 tokens, so text around the table may complete the evidence. The child-only score
 will show how much of any lead comes from that.
 
 ### 7. Local page

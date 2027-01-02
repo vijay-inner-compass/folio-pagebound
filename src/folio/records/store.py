@@ -23,7 +23,9 @@ UNIT_CONFLICT = "two units claim the same figure"
 UNCLEAR_LINK = "unclear link between pages"
 NO_TEXT = "page without text"
 REBUILT = "table rebuilt by Folio from the words on the page"
-REASONS = (TWO_AMOUNTS, MIXED_HEADING, MISSING_NUMBER, NO_HEADING, UNIT_CONFLICT, UNCLEAR_LINK, NO_TEXT, REBUILT)
+UNIT_UNCLEAR = "unit in the headings is not clear"
+REASONS = (TWO_AMOUNTS, MIXED_HEADING, MISSING_NUMBER, NO_HEADING, UNIT_CONFLICT, UNCLEAR_LINK, NO_TEXT, REBUILT,
+           UNIT_UNCLEAR)
 
 # Which status may follow which. A failed file can only succeed by being processed again.
 # A finished file may be processed again, because its settings version or namespace data can need repair.
@@ -286,12 +288,15 @@ class Records:
     def shown(self, record_id: str) -> dict | None:
         """Return what a reader sees for a search result: the passage, or the sub-section around it (FR-028).
 
-        The record ID stays that of the passage that was found. None if there is no such passage.
+        The record ID stays that of the passage that was found. None if there is no such passage. cut is True if only
+        a part of the sub-section is shown.
         """
         found = self.passage(record_id)
-        if not found or not found["parent_id"]:
+        # Passages made before the limit have no shown_id. Their reader sees the whole sub-section.
+        around = found and found["parent_id"] and found.get("shown_id", found["parent_id"])
+        if not around:
             return found
-        row = self.db.execute("SELECT fields FROM sub_section WHERE sub_section_id = ?", (found["parent_id"],)).fetchone()
+        row = self.db.execute("SELECT fields FROM sub_section WHERE sub_section_id = ?", (around,)).fetchone()
         return {**found, **json.loads(row[0])}
 
     def save_reading(self, file_id: str, settings_version: str, table_id: str, fields: dict) -> None:

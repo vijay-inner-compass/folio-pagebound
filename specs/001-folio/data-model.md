@@ -40,6 +40,8 @@ settings version, and is shown as "Removed". It can be added again.
 | unit of every figure | For each table, every figure with the unit that applies to it, or "not stated". Used for scoring |
 | table ID, `has_footnotes`, footnote page | Tables only |
 | parent ID | Parent-child only. Points to a sub-section |
+| shown ID | Parent-child only. Points to what the reader sees: the sub-section, or the part of a long one around this child. Empty if only the child fits |
+| cut | Yes, if the reader does not see the whole sub-section |
 
 ## Table
 Title, row and column headings, periods (only from its own headings or title), the main unit, the unit of each row or column and where it was found, currency,
@@ -49,6 +51,8 @@ Docling's if the fallback failed or is also doubtful.
 
 ## Sub-section (parent-child only)
 ID, heading path, full original text, pages, and the same labels as a passage. It is stored and shown, and never embedded or searched.
+If it is over 2,048 tokens, each part that is shown is stored too, with the numbers of its first and last block in its ID. Its
+labels, pages and tables are those of the part, and it is marked as cut.
 A result keeps the record ID of the child that was found.
 
 ## Flag
@@ -62,6 +66,7 @@ Filing, page, table ID if any, and one reason:
 - unclear link between pages
 - page without text
 - table rebuilt by Folio from the words on the page
+- unit in the headings is not clear
 
 A flag is never removed, not by the fallback parser and not when a table is rebuilt.
 

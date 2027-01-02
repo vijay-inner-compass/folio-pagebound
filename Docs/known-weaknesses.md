@@ -44,9 +44,15 @@ Still not recognised:
 
 - **Folio keeps two heading levels.** A third level counts as a sub-heading, so the section path does not show which
   sub-heading it stands under.
-- **About one heading in eight is "level unclear"** in the 10 supplied filings (203 of 1,569). Most are bold, at the left
+- **About one heading in eight is "level unclear"** in the 10 supplied filings (211 of 1,586). Most are bold, at the left
   margin, and either first on a page or in capitals. They can be the title of a statement or a sub-heading. Nothing is
   joined across them, and the main heading above them is not shown.
+- **A heading that is found again can hide the main heading above it.** If its level is unclear, the sections after it do not show
+  the main heading. This happens on BCB 16 and 17 and in the contracts of Atreca (pages 176 to 196).
+- **A title printed at the top of three separate documents counts as a page header**, because its place is the same. The three
+  certifications of Atreca (pages 196 to 198) are one example.
+- **Parent-child does not show all of a long sub-section.** It shows at most 2,048 tokens around the piece that was found, and
+  says so. In the 10 filings this is so for about one piece in five.
 - **A heading level can be wrong without a warning.** Large type in a contract or on a signature page counts as a main
   heading, for example. The rule was checked by hand on four pages of two filings only.
 - **Even-sized passages can lose the headings of a table**, because they may cut through it. Scoring reports each case.
@@ -74,6 +80,9 @@ Still not recognised:
   (Atreca 85). The table stays flagged. On 2 January 2027 Vijay Kulkarni decided not to try again.
 - **Heading lines can be mixed into the first row (Weis 4).** That row then has the wrong name, so a search for it may fail.
   The table is flagged.
+- **Seven statements show the unit "per share" for every figure** (ARCA 52, 53 and 54; BCB 8, 9, 11 and 18). Their column
+  headings say "in thousands, except per share data", and Folio takes the exception as the unit. **Read the unit on the PDF
+  page.** Only BCB 9 has a flag about its unit headings. Found on 2 January 2027 and not fixed yet.
 - **Merged rows are not always split (Wheeler 69).** Folio splits them only if every word fits. On this page Docling lost
   some currency signs, so the last three rows, with two totals, stay merged. The table is flagged. Vijay decided the same here.
 - **A heading over several columns can be cut in two (Wheeler 69).** The figures are right, but the heading of each column is

@@ -6,13 +6,13 @@ with two columns keep the parser's order, a title must look like a title, and bo
 both parsers.
 
 A block is a dict: id, type (heading, paragraph, table, page_header, page_footer), text, page, pages, position, parser,
-box [left, top, right, bottom] from the top of the page, reasons, section_path.
+box [left, top, right, bottom] from the top of the page, page_height in the same scale, reasons, section_path.
 A table also has: table_id, title, before (up to three texts above it, nearest first), title_lines, columns (a list of
 heading parts for each column), rows, raw_rows (exactly what the parser gave), footnotes and uncertain_rows.
 """
 import re
 
-from .page_text import SIGN
+from .page_text import SIGN, whole_words
 
 YEAR = re.compile(r"\b(?:19|20)\d\d\b")
 UNIT_LINE = re.compile(rf"\b(?:in|expressed in)\s+(?:u\.?s\.?\s+|{SIGN}\s*)?(?:dollars|thousands|millions|billions|crores?|lakhs?|lacs)\b"
@@ -20,6 +20,8 @@ UNIT_LINE = re.compile(rf"\b(?:in|expressed in)\s+(?:u\.?s\.?\s+|{SIGN}\s*)?(?:d
 PERIOD_LINE = re.compile(r"^\W*(?:as (?:of|at)|at|for the|years?|(?:three|six|nine|twelve) months|(?:fiscal|quarter)\b"
                          r"|december|june|march|september|(?:19|20)\d\d)[^.]{0,80}(?:19|20)\d\d\W*$", re.I)
 NOTE = re.compile(r"^(\(\d{1,2}\)|\([a-z]\)|\*{1,3}|\d{1,2}(?=\s))")
+# A printed line between a table and its notes, read by the parser as text.
+DRAWN_LINE = re.compile(r"[\s_\-‐‑–—―]*(?:[_\-‐‑–—―]\s*){3}")
 LONGEST_TITLE = 300
 # Docling measures from the bottom of the page. This height is used only if the page does not give its own.
 LETTER_HEIGHT = 792.0
@@ -91,11 +93,11 @@ def _title_from(block: dict) -> str:
     """Return the title that a text above a table gives, or "" if it does not look like a title."""
     text = block["text"].strip()
     if block["type"] == "heading":
-        return text[-LONGEST_TITLE:]
+        return whole_words(text, LONGEST_TITLE, end=True)
     last = re.split(r"(?<=[.;])\s+(?=[A-Z])", text)[-1]  # only the last sentence can introduce the table
     introduces = last.endswith(":") or re.search(r"following table|table below|as follows", last, re.I)
     short = len(text) <= 160 and not text.endswith(".")
-    return last[-LONGEST_TITLE:] if introduces or short else ""
+    return whole_words(last, LONGEST_TITLE, end=True) if introduces or short else ""
 
 
 def _describe(block: dict, earlier: list[dict]) -> None:
@@ -124,21 +126,27 @@ def _describe(block: dict, earlier: list[dict]) -> None:
 def _link_footnotes(blocks: list[dict]) -> None:
     """Add to each table the notes printed directly below it, but only those whose mark the table uses.
 
-    A numbered paragraph that follows a table can be an ordinary one, so its number alone proves nothing.
+    A numbered paragraph that follows a table can be an ordinary one, so its number alone proves nothing. A drawn line
+    above the notes does not end the search. It then belongs to the notes, and is no passage of its own.
     """
     for place, block in enumerate(blocks):
         if block["type"] != "table":
             continue
         used = " ".join([block["title"], *(" ".join(c) for c in block["columns"]),
                          *(cell for row in block["rows"] for cell in row if not NOTE.fullmatch(cell.strip()))])
+        lines = []
         for item in blocks[place + 1:]:
+            if item["type"] == "paragraph" and DRAWN_LINE.fullmatch(item["text"]):
+                lines.append(item)
+                continue
             mark = NOTE.match(item["text"].strip()) if item["type"] == "paragraph" else None
             if not mark:
                 break
             bare = mark.group(1).strip("()")
             if mark.group(1) in used or (bare.isdigit() and re.search(rf"[A-Za-z]{bare}\b", used)):
                 block["footnotes"].append({"text": item["text"].strip(), "page": item["page"]})
-                item["footnote_of"] = block["id"]
+                for part in (*lines, item):
+                    part["footnote_of"] = block["id"]
 
 
 # --- Docling ---------------------------------------------------------------
@@ -179,6 +187,7 @@ def from_docling(document: dict, page: int) -> list[dict]:
             text = f"{mark} {text}"  # Docling keeps "(1)" apart from its text, which would lose the note number
         blocks.append(new_block(kinds.get(item["label"], "paragraph"), text, page, position, "docling", box))
     for place, block in enumerate(blocks):
+        block["page_height"] = height
         if block["type"] == "table":
             _describe(block, blocks[:place])
     _link_footnotes(blocks)
@@ -251,6 +260,7 @@ def from_pdfplumber(saved: dict, page: int) -> list[dict]:
             box = [found["x0"], found["top"], found["x1"], found["bottom"]]
             blocks.append(new_block("paragraph", found["text"], page, position, "pdfplumber", box))
     for place, block in enumerate(blocks):
+        block["page_height"] = saved["height"]
         if block["type"] == "table":
             _describe(block, blocks[:place])
     _link_footnotes(blocks)

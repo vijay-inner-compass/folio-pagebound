@@ -16,7 +16,11 @@ company, file, pages, period, the figure's own unit, and scope when the filing s
 | Evidence completeness | The three together contain every marked value, period, unit and context item. Signs and brackets must match |
 | Source-page accuracy | Company, file and pages match the marked evidence for every passage that supplies it |
 
-- "Passage" means what the reader sees: the chunk, or the sub-section for parent-child.
+- "Passage" means what the reader sees: the chunk, or for parent-child the sub-section, up to 2,048 tokens of it.
+- **Parent-child, long sub-sections** (approved by Vijay Kulkarni on 2027-01-02, before any score): at most 2,048 tokens are shown,
+  around the child that was found. The cut is between paragraphs or tables, and never inside a table. A table and its
+  footnotes stay together. The reader is told that it is cut. Text that is not shown earns no credit. Tokens are Folio's own
+  estimate, and the labels are not counted.
 - Labels shown with a passage count as context. Values must be in the original text.
 - A unit earns credit only if it is shown as the figure's own unit. A label that lists several units is not enough.
 - Parent-child also gets each score on the child alone. That score is reported but does not decide the winner.
