@@ -6,7 +6,7 @@ evidence is printed. Only question IDs and field names are, so that the output c
 
 Only Vijay runs this on the real evidence, because it opens data/evidence/ and data/golden/:
     python -m folio.evaluation.evidence form       makes the blank form, once
-    python -m folio.evaluation.evidence prefill    adds each question of the golden dataset, with suggested lines
+    python -m folio.evaluation.evidence prefill    adds each answerable question, with suggestions from its page
     python -m folio.evaluation.evidence check      checks what is filled in so far
 
 A suggestion is never evidence. Each one says checked = false until a person changes it, and until then the question
@@ -21,12 +21,14 @@ from pathlib import Path
 
 from .. import paths
 from ..parsing.page_text import CURRENCY_SIGNS, PLAIN, page_texts, squash
+from . import fields
 
 QUESTIONS = 25  # the answerable ones; the other 5 have no evidence to mark
 NEEDED = ("file", "pages", "text", "values", "period", "unit", "scope")
-NOT_STATED = "not stated"
+NOT_STATED = fields.NOT_STATED
 # The columns of the golden dataset that prefill reads, as given by Vijay on 2027-01-02.
-ID, FILE, PAGE, CONTEXT = GOLDEN_COLUMNS = ("question_id", "source_document", "source_page", "ground_truth_context")
+ID, FILE, PAGE, CONTEXT, ANSWERABLE = GOLDEN_COLUMNS = (
+    "question_id", "source_document", "source_page", "ground_truth_context", "answerable")
 MOST_LINES = 5  # more than this is no longer a suggestion, but a page to read
 BY_HAND = "# look by hand"
 
@@ -47,16 +49,17 @@ GUIDE = """# Marked evidence. Private: never commit, share or paste this file.
 #   scope     "Consolidated", "Company" or "not stated"
 #   context   other words that a reader needs, such as a segment or a table title. May stay []
 #
-# Lines added by prefill are only suggestions. Correct them, fill in the other fields, and then set checked = true.
+# Everything added by prefill is only a suggestion. Fields marked "look by hand" are blank or may not be complete.
+# Compare every field with the PDF page, correct it, and then set checked = true.
 # If a question needs evidence from two places, copy its [[questions.evidence]] part.
 # Check at any time: python -m folio.evaluation.evidence check
 """
 
 
 def _block(name: str = "", pieces=None) -> str:
-    """Return the form's text for one question. pieces holds (file, pages, lines) for each piece of evidence.
+    """Return the form's text for one question. pieces holds what _piece returns for each piece of evidence.
 
-    Without arguments it is a blank question. A piece without lines says "look by hand".
+    Without arguments it is a blank question. A field with a note gets it as a comment, such as "look by hand".
     """
     text = f"""
 [[questions]]
@@ -65,18 +68,19 @@ quick_check = false
 checked = false
 golden_answer_in_doubt = ""
 """
-    for file, pages, lines in pieces or [("", [], None)]:
-        words = "".join(line + "\n" for line in lines or [])
+    for piece in pieces or [{"notes": {}}]:
+        notes = {field: f"  {BY_HAND}{note}" for field, note in piece["notes"].items()}
+        words = "".join(line + "\n" for line in piece.get("text", []))
         text += f"""
-  [[questions.evidence]]{'  ' + BY_HAND if lines == [] else ''}
-  file = {json.dumps(file)}
-  pages = {pages}
+  [[questions.evidence]]{notes.get('text', '')}
+  file = {json.dumps(piece.get('file', ''))}{notes.get('file', '')}
+  pages = {piece.get('pages', [])}{notes.get('pages', '')}
   text = '''
 {words}'''
-  values = []
-  period = ""
-  unit = ""
-  scope = ""
+  values = {json.dumps(piece.get('values', []))}{notes.get('values', '')}
+  period = {json.dumps(piece.get('period', ''))}{notes.get('period', '')}
+  unit = {json.dumps(piece.get('unit', ''))}{notes.get('unit', '')}
+  scope = {json.dumps(piece.get('scope', ''))}{notes.get('scope', '')}
   context = []
 """
     return text
@@ -240,9 +244,8 @@ def suggest(text: str, context: str) -> list[str]:
     A line is like it if it holds one of its figures, with the same sign and brackets, or enough of its words. A year
     counts as a word only, because it stands on almost every page.
     """
-    signless = re.sub(rf"[{re.escape(CURRENCY_SIGNS)}]\s*", "", context.translate(PLAIN))
-    numbers = {n.rstrip(".,") for n in re.findall(r"\(\d[\d,.]*%?\)|(?<![\w.,-])-?\d[\d,.]*%?", signless)}
-    figures = {n for n in numbers if len(n) > 1 and not re.fullmatch(r"\(?(?:19|20)\d\d\)?", n)}
+    numbers = {number + "%" * percent for number, percent in fields.figures(context)}
+    figures = {n for n in numbers if len(n) > 1}
     words = {w for w in re.findall(r"[a-z]{4,}", context.lower())} - {"that", "with", "from", "were", "this", "which"}
     enough, ranked = min(3, (len(words) + 1) // 2), []
     for place, line in enumerate(text.splitlines()):
@@ -256,49 +259,81 @@ def suggest(text: str, context: str) -> list[str]:
     return [line for *_, line in sorted(sorted(ranked)[:MOST_LINES], key=lambda found: found[2])]
 
 
-def _piece(row: dict, texts: dict) -> tuple[str, list[int], list[str]]:
-    """Return (file, pages, suggested lines) for one row. texts keeps the pages of each filing that was read."""
-    name = row[FILE]
+def _piece(row: dict, texts: dict) -> dict:
+    """Return the suggested fields for one row, and under "notes" the fields that a person must look at.
+
+    A note is "" for a field that is blank, or says why a suggestion may not be complete. texts keeps the pages of each
+    filing that was read. Only the printed text of the named pages is used, never what Folio's parsers made of them.
+    """
+    name, pages = row[FILE], _pages(row[PAGE])
     path = next((path for path in (paths.FILINGS / name, paths.FILINGS / f"{name}.pdf")
                  if name and path.parent == paths.FILINGS and path.is_file()), None)  # never a way to another folder
-    pages = _pages(row[PAGE])
-    if not path:
-        return name, pages, []
-    if path not in texts:
+    if path and path not in texts:
         texts[path] = page_texts(path)
-    if not pages or not all(1 <= page <= len(texts[path]) for page in pages):
-        return path.name, pages, []
-    return path.name, pages, suggest("\n".join(texts[path][page - 1] for page in pages), row[CONTEXT])
+    good_pages = bool(pages) and (not path or all(1 <= page <= len(texts[path]) for page in pages))
+    piece = {"file": path.name if path else name, "pages": pages, "notes": {}}
+    if not path or not good_pages:
+        wrong = [field for field, good in (("file", path), ("pages", good_pages)) if not good]
+        piece["notes"] = dict.fromkeys(wrong + ["text", "values", "period", "unit", "scope"], "")
+        return piece
+    printed, context = [texts[path][page - 1] for page in pages], row[CONTEXT]
+    lines = suggest("\n".join(printed), context)
+    values, all_values = fields.values(lines, context)
+    periods, all_periods = fields.periods(printed, context)
+    # The field holds one period. Which of several belongs to the values is for a person to say.
+    piece |= {"text": lines, "values": values, "period": periods[0] if len(periods) == 1 else "",
+              "unit": fields.unit(printed, lines, context) or "", "scope": fields.scope(printed) or ""}
+    piece["notes"] = {field: "" for field in ("text", "values", "period", "unit", "scope") if not piece[field]}
+    if values and not all_values:
+        piece["notes"]["values"] = ": not every figure of the golden dataset is in these lines"
+    if len(periods) > 1:
+        piece["notes"]["period"] = f": the page prints {' and '.join(periods)}"
+    elif periods and not all_periods:
+        piece["notes"]["period"] = ": not every period of the golden dataset is on the page"
+    return piece
 
 
 def prefill(source: Path) -> dict:
-    """Add each question of the golden dataset to the end of the form. Return the counts, and the IDs to do by hand.
+    """Add each answerable question of the golden dataset to the end of the form.
 
-    Nothing that is in the form already is changed, and an ID that is there is not added again. A row without any
-    source is left out, because it has nothing to mark.
+    Return the counts, and under "attention" {question ID: the fields to look at} for every question that is not done. For a
+    question that was in the form already, these are its blank fields. Nothing in the form is changed, and an ID that is
+    there is not added again. Stops before anything is written if the CSV does not hold exactly 25 answerable rows.
     """
     exists = paths.EVIDENCE_FILE.exists()
     try:
-        known = {str(q.get("id", "")).strip() for q in load(paths.EVIDENCE_FILE)} if exists else set()
+        known = {str(q.get("id", "")).strip(): q for q in load(paths.EVIDENCE_FILE)} if exists else {}
     except Unreadable as error:
         raise SystemExit(f"{error}. Nothing was written.") from None
     try:
         rows = rows_of(source, GOLDEN_COLUMNS)
     except MissingColumn as error:
         raise SystemExit(f"{error} Nothing was written.") from None
-    groups, texts, no_source = {}, {}, 0
-    for row in rows:
-        if all(row[name].lower() in ("", "-", "none", "n/a", "na") for name in (FILE, PAGE)):
-            no_source += 1
-        elif row[ID]:
-            groups.setdefault(row[ID], []).append(row)
+    answerable = [row for row in rows if row[ANSWERABLE].lower() == "true"]
+    if len(answerable) != QUESTIONS:
+        raise SystemExit(f"The CSV has {len(answerable)} rows with {ANSWERABLE} = true, and not {QUESTIONS}. Nothing was written.")
+    if not all(row[ID] for row in answerable):
+        raise SystemExit(f"An answerable row has no {ID}. Nothing was written.")
+    groups, texts = {}, {}
+    for row in answerable:
+        groups.setdefault(row[ID], []).append(row)
     made = {name: [_piece(row, texts) for row in rows] for name, rows in groups.items() if name not in known}
     if made:
         paths.EVIDENCE_FILE.parent.mkdir(parents=True, exist_ok=True)
         with open(paths.EVIDENCE_FILE, "a", encoding="utf-8") as form:
             form.write(("" if exists else GUIDE) + "".join(_block(name, pieces) for name, pieces in made.items()))
-    return {"added": len(made), "already": len(groups) - len(made), "no_source": no_source,
-            "by_hand": [name for name, pieces in made.items() if not all(lines for *_, lines in pieces)]}
+    attention = {}
+    for name in groups:
+        if name in made:
+            open_fields = {field for piece in made[name] for field in piece["notes"]}
+        else:
+            pieces = known[name].get("evidence") or [{}]
+            open_fields = {field for piece in pieces for field in NEEDED if _empty(piece.get(field, ""))}
+            if known[name].get("checked") is True and not open_fields:
+                continue
+        attention[name] = [field for field in NEEDED if field in open_fields]
+    return {"added": len(made), "already": len(groups) - len(made), "left_out": len(rows) - len(answerable),
+            "attention": attention}
 
 
 def _golden_file() -> Path:
@@ -320,9 +355,11 @@ def main(words: list[str] | None = None) -> None:
         if not source.is_file():
             raise SystemExit("There is no such CSV file. Nothing was written.")
         done = prefill(source)
-        print(f"Added: {done['added']}. Already in the form: {done['already']}. Rows without a source: {done['no_source']}.")
-        if done["by_hand"]:
-            print(f"Look by hand: {', '.join(done['by_hand'])}")
+        print(f"Added: {done['added']}. Already in the form: {done['already']}. Rows left out: {done['left_out']}.")
+        print("Look by hand at these fields:")
+        for name, open_fields in done["attention"].items():
+            print(f"  {name}: {', '.join(open_fields) or 'nothing is blank, only compare it with the page'}")
+        print("Do not share this list. It shows which questions have an answer.")
         print("Each one counts as not marked until you check it and set checked = true.")
     elif action == "check" and not rest:
         if not paths.EVIDENCE_FILE.exists():

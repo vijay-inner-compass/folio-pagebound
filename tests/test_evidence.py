@@ -18,7 +18,7 @@ EXAMPLE = Path(__file__).parent / "fixtures" / "evidence_example.toml"
 @pytest.fixture
 def filings(pdf, tmp_path):
     """A folder with the made-up filing that the example refers to."""
-    pdf("made-up.pdf", [["Cover"], ["Made-up results, Consolidated", "(in thousands)", "2022 2021", "Net loss (1,234) (56)"]])
+    pdf("made-up.pdf", [["Cover"], ["Made-up Results, Consolidated", "(in thousands)", "2022 2021", "Net loss (1,234) (56)"]])
     return tmp_path
 
 
@@ -106,20 +106,26 @@ def test_a_value_is_found_only_as_printed(text, value, expected):
 
 # --- Suggestions from the golden dataset (T093) ---------------------------------------------------------------
 
-HEADINGS = ["question_id", "source_document", "source_page", "ground_truth_context"]
+HEADINGS = ["question_id", "source_document", "source_page", "ground_truth_context", "answerable"]
 GOOD = ["Q-1", "made-up.pdf", "2", "The net loss was (1,234) in 2022."]
 
 
 @pytest.fixture
 def prefill(filings, tmp_path, monkeypatch, capsys):
-    """Give a test a command: prefill(row, ...) writes a made-up CSV, runs the real command and returns what it prints."""
+    """Give a test a command: prefill(row, ...) writes a made-up CSV, runs the real command and returns what it prints.
+
+    A row without the last column is answerable. So that a test needs only its own rows, as many rows are expected as it
+    gives. The tests of the real number, 25, pass expected=25.
+    """
     monkeypatch.setattr(paths, "GOLDEN", tmp_path / "golden")
     monkeypatch.setattr(paths, "FILINGS", filings)
     monkeypatch.setattr(paths, "EVIDENCE_FILE", tmp_path / "evidence" / "evidence.toml")
     paths.GOLDEN.mkdir()
 
-    def run(*rows, headings=HEADINGS, words=("prefill",)):
+    def run(*rows, headings=HEADINGS, words=("prefill",), expected=None):
         """Type the command after writing these rows."""
+        rows = [row if len(row) == len(HEADINGS) else [*row, "TRUE"] for row in rows]
+        monkeypatch.setattr(evidence, "QUESTIONS", expected or sum(row[-1].lower() == "true" for row in rows))
         with open(paths.GOLDEN / "made-up.csv", "w", encoding="utf-8-sig", newline="") as file:
             csv.writer(file).writerows([headings, *rows])
         capsys.readouterr()
@@ -141,7 +147,8 @@ def test_prefill_suggests_lines_from_the_named_page_and_checks_nothing(prefill):
     assert question["checked"] is False and question["quick_check"] is False
     assert (piece["file"], piece["pages"]) == ("made-up.pdf", [2])
     assert "Net loss (1,234) (56)" in piece["text"].splitlines() and "Cover" not in piece["text"]
-    assert not any(piece[name] for name in ("values", "period", "unit", "scope", "context"))  # a person fills these in
+    assert (piece["values"], piece["period"], piece["unit"], piece["scope"], piece["context"]) == (
+        ["(1,234)"], "2022", "in thousands", "Consolidated", [])
 
 
 def test_a_suggestion_counts_only_after_a_person_changes_it(prefill):
@@ -150,12 +157,8 @@ def test_a_suggestion_counts_only_after_a_person_changes_it(prefill):
     report = evidence.check(paths.EVIDENCE_FILE, paths.FILINGS)
     assert (report["marked"], report["ready"], report["unchecked"], report["problems"]) == (0, 0, ["Q-1"], [])
     words = paths.EVIDENCE_FILE.read_text(encoding="utf-8")
-    for old, new in (("checked = false", "checked = true"), ("values = []", 'values = ["(1,234)"]'),
-                     ('period = ""', 'period = "2022"'), ('unit = ""', 'unit = "in thousands"'),
-                     ('scope = ""', 'scope = "Consolidated"')):
-        assert words.count(old) == 1
-        words = words.replace(old, new)
-    paths.EVIDENCE_FILE.write_text(words, encoding="utf-8")
+    assert words.count("\nchecked = false\n") == 1
+    paths.EVIDENCE_FILE.write_text(words.replace("\nchecked = false\n", "\nchecked = true\n"), encoding="utf-8")
     report = evidence.check(paths.EVIDENCE_FILE, paths.FILINGS)
     assert (report["marked"], report["ready"], report["unchecked"], report["problems"]) == (1, 1, [], [])
 
@@ -177,7 +180,7 @@ def test_only_a_plain_true_counts_as_checked(tmp_path, filings, line):
 def test_when_nothing_is_found_it_says_look_by_hand(prefill, row):
     """Catches a guess where the page gives nothing, or a question that is silently left out."""
     shown = prefill(row)
-    assert "Look by hand: Q-2" in shown and "# look by hand" in paths.EVIDENCE_FILE.read_text(encoding="utf-8")
+    assert "  Q-2: " in shown and "text, values" in shown and "# look by hand" in paths.EVIDENCE_FILE.read_text(encoding="utf-8")
     assert form()["Q-2"]["evidence"][0]["text"].strip() == "" and form()["Q-2"]["checked"] is False
 
 
@@ -200,10 +203,52 @@ def test_several_rows_and_pages_stay_with_their_question(prefill):
     assert first["pages"] == [2] and second["pages"] == [1, 2] and second["file"] == "made-up.pdf"
 
 
-def test_rows_without_a_source_are_left_out_without_naming_them(prefill):
-    """Catches an unanswerable question in the form, or its ID on a screen that may be shared."""
-    shown = prefill(GOOD, ["Q-9", "", "", "Not in the filings"])
-    assert list(form()) == ["Q-1"] and "Q-9" not in shown
+@pytest.mark.parametrize("word", ["FALSE", "false", "", "yes"])
+def test_only_answerable_rows_are_filled_in(prefill, word):
+    """Catches an unanswerable question in the form, or its ID on the screen."""
+    shown = prefill(GOOD, ["Q-9", *GOOD[1:], word])
+    assert list(form()) == ["Q-1"] and "Q-9" not in shown and "Rows left out: 1" in shown
+
+
+@pytest.mark.parametrize("word", ["true", "True", " TRUE "])
+def test_capitals_in_answerable_do_not_matter(prefill, word):
+    """Catches questions lost because a spreadsheet writes TRUE."""
+    prefill([*GOOD, word], expected=1)
+    assert list(form()) == ["Q-1"]
+
+
+@pytest.mark.parametrize("number", [24, 26])
+def test_any_other_number_than_25_stops_before_writing(prefill, number):
+    """Catches a wrong or cut CSV, which would leave a question out of every score."""
+    with pytest.raises(SystemExit, match=f"{number} rows"):
+        prefill(*[[f"Q-{n}", *GOOD[1:]] for n in range(number)], expected=25)
+    assert not paths.EVIDENCE_FILE.exists()
+
+
+def test_25_answerable_rows_are_all_added_unchecked(prefill):
+    """Catches a question lost on the way, or one that starts as checked or as a quick check."""
+    shown = prefill(*[[f"Q-{n}", *GOOD[1:]] for n in range(25)], ["Q-99", "", "", "", "False"], expected=25)
+    assert len(form()) == 25 and all(f"  Q-{n}: " in shown for n in range(25))
+    assert not any(q["checked"] or q["quick_check"] for q in form().values())
+
+
+def test_an_answerable_row_without_a_source_or_id_is_not_lost(prefill):
+    """Catches a question that silently disappears because the CSV gives no file, page or ID."""
+    assert "  Q-5: file, pages, text, values, period, unit, scope" in prefill(["Q-5", "", "", "Net loss"])
+    with pytest.raises(SystemExit, match="question_id"):
+        prefill(["", *GOOD[1:]])
+
+
+def test_the_screen_names_only_the_fields_that_need_a_person(prefill, pdf):
+    """Catches a blank or doubtful field that is not reported, now or when the command is given again."""
+    pdf("plain.pdf", [["Results", "Revenue 1,500 1,400", "2022 2021"]])
+    row = ["Q-2", "plain.pdf", "1", "Revenue was 1,500 and costs 900 in 2022, and 1,400 in 2021"]
+    shown = prefill(GOOD, row)
+    assert "  Q-1: nothing is blank" in shown and "  Q-2: values, period, unit\n" in shown
+    words = paths.EVIDENCE_FILE.read_text(encoding="utf-8")
+    assert "not every figure" in words and "the page prints 2022 and 2021" in words
+    assert form()["Q-2"]["evidence"][0]["values"] == ["1,500", "1,400"] and form()["Q-2"]["evidence"][0]["scope"] == "not stated"
+    assert "  Q-2: period, unit\n" in prefill(GOOD, row)
 
 
 def test_prefill_prints_no_evidence(prefill):
@@ -215,7 +260,7 @@ def test_prefill_prints_no_evidence(prefill):
 def test_prefill_stops_before_it_writes_anything_wrong(prefill):
     """Catches a wrong column used in place of a missing one, a broken form made worse, or the wrong CSV."""
     with pytest.raises(SystemExit, match="source_page"):
-        prefill(GOOD, headings=["question_id", "source_document", "page", "ground_truth_context"])
+        prefill(GOOD, headings=["question_id", "source_document", "page", "ground_truth_context", "answerable"])
     assert not paths.EVIDENCE_FILE.exists()
     paths.EVIDENCE_FILE.parent.mkdir()
     paths.EVIDENCE_FILE.write_text("[[questions]]\nid = (1,234)\n", encoding="utf-8")
