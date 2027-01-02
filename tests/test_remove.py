@@ -77,7 +77,6 @@ def test_a_removal_that_fails_is_not_recorded_and_can_be_repeated(two, capfd, mo
     monkeypatch.setattr(two.pinecone, "delete", lambda ids, namespace: None)
     done, words = remove(capfd, "a.pdf", "--by", "A. Person")
     assert not done and messages.NOT_REMOVED.reason in words and two.records().all("removal") == []
-    monkeypatch.undo()
 
 
 def test_the_records_of_the_work_are_kept(two, capfd):

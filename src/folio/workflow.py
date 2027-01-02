@@ -105,12 +105,16 @@ class Workflow:
         if status == "succeeded" and self.records.active_version(known, self.namespace) == self.version:
             steps.end("skipped")
             return self._finish(path, run, "skipped", messages.ALREADY_DONE, begun)
+        kind = "new file" if status == "new" else "a retry"
+        # "succeeded" here means that the settings went back to an earlier version, which was replaced since.
+        if status == "succeeded" or (status == "new" and self.records.other_versions(*place)):
+            kind = "known file, new settings"
         self.records.set_status(*place, "processing")
         result, problem = "succeeded", None
         try:
             if not identity:
                 raise messages.Failed(messages.NOT_OPENED)
-            steps.end(kind="new file" if status == "new" else "a retry")
+            steps.end(kind=kind)
             self._process(path, place, steps, begun)
         except messages.NeedsReview as ended:
             result, problem = "needs review", ended.problem

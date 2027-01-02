@@ -17,8 +17,11 @@ LOCAL = {"127.0.0.1", "::1", "localhost"}
 
 
 @pytest.fixture(autouse=True)
-def no_internet(monkeypatch):
-    """Block every connection to another computer. A test that tries one fails, so no test can cost money."""
+def no_internet():
+    """Block every connection to another computer. A test that tries one fails, so no test can cost money.
+
+    It has a monkeypatch of its own, because a test that calls undo() on the shared one would also lift this block.
+    """
     real = socket.socket.connect
 
     def connect(self, address):
@@ -26,8 +29,10 @@ def no_internet(monkeypatch):
         if isinstance(address, tuple) and address[0] not in LOCAL:
             raise AssertionError(f"A test tried to reach {address[0]}")
         return real(self, address)
-    monkeypatch.setattr(socket.socket, "connect", connect)
-    monkeypatch.delenv("PINECONE_API_KEY", raising=False)
+    with pytest.MonkeyPatch.context() as own:
+        own.setattr(socket.socket, "connect", connect)
+        own.delenv("PINECONE_API_KEY", raising=False)
+        yield
 
 
 class FakePinecone:

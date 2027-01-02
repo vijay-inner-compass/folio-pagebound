@@ -289,7 +289,7 @@ Building and the experiments should answer most of these. The last one stays ope
 
 ## 11. Mistakes and gaps, and who caught them
 
-AI assistants helped to write the rules, the plan and the code. One helped with planning in chat, and another worked in the code editor. Both made mistakes, and so did our documents. This section lists the ones that mattered most up to 1 January 2027. It is not a complete list.
+AI assistants helped to write the rules, the plan and the code. One helped with planning in chat, and another worked in the code editor. Both made mistakes, and so did our documents. This section lists the ones that mattered most up to 2 January 2027. It is not a complete list.
 
 ### Found in the documents, before any code was written
 
@@ -317,6 +317,7 @@ AI assistants helped to write the rules, the plan and the code. One helped with 
 | 10 | Notes in the reference project could reveal test answers, and that repository was public for about three days | Vijay asked whether a public repository was safe | The notes could be read by anyone. We do not know whether anyone read them | The repository is private. Marked evidence stays out of Git |
 | 11 | An assistant searched the golden dataset and opened marked evidence after this was forbidden | The assistant reported it when it reviewed its own steps | Rule IX was broken | Disclosed in the README. The folders are blocked, and Vijay runs the scoring himself |
 | 12 | The same assistant tried to open a blocked folder again | A safety check in the tool stopped it | Nothing was read | Vijay was asked to disconnect that project from the chat |
+| 13 | On 2 January 2027 at 15:59, a new test written by an assistant ran on the real trial area. One line in it, meant to undo one change, also removed the temporary folders, the stand-in for Pinecone and the internet block | The assistant noticed when the test failed, and reported it. Vijay confirmed it in the records | The passages of two filings, Armadale and Weis, were replaced in the trial area with passages made with test settings (version 71bacfa923). Vijay had said not to call Pinecone | Vijay repaired both filings with `folio run`. The test was corrected. A test can no longer lift the internet block or get the key back, and `tests/test_safety.py` checks this |
 
 ### What we learned
 
@@ -324,6 +325,7 @@ AI assistants helped to write the rules, the plan and the code. One helped with 
 - **Early mistakes are cheap.** Numbers 1 to 6 were fixed by changing text.
 - **Documents are not enough.** Numbers 7 and 8 were found by a question and by tests, not by reading the spec.
 - **A rule does not enforce itself.** Numbers 11 and 12 happened after the rule was written. Blocking the folders helped more than the rule alone.
+- **Test code can do real harm, so it needs review too.** Number 13 was in a test, not in Folio itself. The test ran before anyone had reviewed it, in a window where the real key was set.
 - **One reviewer is not enough.** Most mistakes were caught by someone, or something, other than the one who made them.
 
 **Our working rule:** the assistant may write the code, but it does not decide alone what "correct" means. We write that down, someone else checks it, and we test it with cases nobody planned for. Before approving, we ask what happens to the client if it is wrong.

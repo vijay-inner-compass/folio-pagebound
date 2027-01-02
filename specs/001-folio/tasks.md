@@ -183,9 +183,11 @@ type. Each shows the correct result and reason.
 - [X] T032 [P] [US3] Write `tests/test_duplicates.py` (a new file adds records; a second run, or a new name, adds zero) and `tests/test_half_upload.py` (before the retry the file shows failed and its results carry a warning; the retry confirms all records). Four of the ten FR-058 tests (FR-023 to FR-025, SC-005, SC-006). **Reused (ideas from REF `tests/test_pipeline.py`) · AI 1 min**
 - [X] T033 [US3] Add skip, retry, replacement after confirmation, and a practice stop partway through an upload to `src/folio/workflow.py` and `src/folio/cli.py`. The practice stop is for Engineering and the demo. **Reused (REF `pipeline.py`, `store.py`) · AI 1 min**
 - [X] T034 [US3] Create `src/folio/records/lock.py`: one run at a time, from the page or the command. `folio experiment` uses the same lock. A run that stopped unexpectedly shows as failed and does not block the next one. Test in `tests/test_one_run.py` (FR-072). **New · AI 1 min**
-- [ ] T035 [US3] Do quickstart checks 2, 3 and 9 with a real filing. Stop an upload halfway and retry it, without searching. The search part of check 4 is in T046. Then review Phases 3 and 4 in `src/folio/workflow.py` and give the go-ahead for the page. **Hand · 2 Jan · 10 min**
+- [X] T035 [US3] Do quickstart checks 2, 3 and 9 with a real filing. Stop an upload halfway and retry it, without searching. The search part of check 4 is in T046. Then review Phases 3 and 4 in `src/folio/workflow.py` and give the go-ahead for the page. **Hand · 2 Jan · 10 min**
 
 **Checkpoint**: the command workflow works. **The page must not start before this.**
+
+**Accepted by Vijay on 2027-01-02**: Phases 3 and 4. In T035 the practice stop, the retry and the reuse of embeddings all worked.
 
 ---
 

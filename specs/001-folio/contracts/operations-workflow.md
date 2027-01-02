@@ -42,7 +42,7 @@ read the same run records and use the same wording, so they cannot disagree. The
 
 | Step | Name | Main counts or result | Progress while it runs |
 |---|---|---|---|
-| 1 | Identify | New file, or a retry | |
+| 1 | Identify | New file, a retry, or "Known file, new settings" when the settings changed | |
 | 2 | Check | Pages, and pages with text | |
 | 3 | Sort | Filing type | |
 | 4 | Parse | Pages read, tables and flags. Also the pages read only by the fallback parser, if any | "Page 40 of 84" |

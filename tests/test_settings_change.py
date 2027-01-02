@@ -4,6 +4,8 @@ Covers FR-055 and rule VI: the new records replace the old ones, but only after 
 """
 import copy
 
+from folio import messages
+
 
 def newer(rules, size=60):
     """Return the same settings with another passage size, which makes a new settings version."""
@@ -73,3 +75,26 @@ def test_another_namespace_is_left_alone(small):
     small.pinecone.data["E1"] = dict(small.pinecone.data["trial"])
     small.run(newer(small.rules))
     assert small.stored("E1")  # untouched by the run in "trial"
+
+
+def test_step_1_says_why_a_known_file_is_processed_again(small):
+    """Catches a filing called new, or a retry, when only the settings changed."""
+    def first_step(rules=None, **options):
+        """Run once, and return the line of step 1 that the reader sees."""
+        run = small.run(rules, **options)["widgets.pdf"]
+        return messages.lines("widgets.pdf", run, small.records().steps(run["id"]))[1]
+    small.add()
+    assert first_step() == "Step 1 of 8, Identify: done. New file"
+    assert first_step(newer(small.rules)) == "Step 1 of 8, Identify: done. Known file, new settings"
+    assert first_step() == "Step 1 of 8, Identify: done. Known file, new settings"  # back to the earlier settings
+
+
+def test_a_retry_with_new_settings_is_still_called_a_retry(small, monkeypatch):
+    """Catches a failed filing whose retry looks like another change of settings."""
+    small.add()
+    small.run()
+    with monkeypatch.context() as broken:  # never undo(), which would also take away the stand-ins and folders of the desk
+        broken.setattr(small.pinecone, "upsert", lambda vectors, namespace: 1 / 0)
+        assert small.run(newer(small.rules))["widgets.pdf"]["result"] == "failed"
+    run = small.run(newer(small.rules))["widgets.pdf"]
+    assert small.records().steps(run["id"])[0]["counts"] == '{"kind": "a retry"}'
