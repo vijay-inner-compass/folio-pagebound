@@ -80,12 +80,15 @@ Still not recognised:
   (Atreca 85). The table stays flagged. On 2 January 2027 Vijay Kulkarni decided not to try again.
 - **Heading lines can be mixed into the first row (Weis 4).** That row then has the wrong name, so a search for it may fail.
   The table is flagged.
-- **A ratio without a "%" sign, a price per share or a number of years can be shown in thousands.** This happens if the table does not say that some figures are an
-  exception, and neither the row nor the column names the unit. In the 10 filings, 16 tables are affected: BCB 3; CSG 46;
-  Incyte 44; Medallion 3, 8, 9, 10, 11, 12, 16, 33, 39, 45, 46 and 47; Weis 25. An example is "Return on average equity:
-  26.83". **Read the unit on the PDF page.** Found on 2 January 2027 and not fixed yet.
+- **A percentage, a price, a number of years or an area can be shown in thousands.** This happens if neither its row nor its column
+  names a unit that Folio knows. An example is "Return on average equity: 26.83". In the 10 filings it happens in BCB 3; CSG 46;
+  Incyte 44; Medallion 3, 8, 9, 10, 11, 12, 16, 33, 39, 41, 45, 46, 47 and 52; Weis 25; Wheeler 49. **Read the unit on the PDF page.**
 - **An exception other than shares or percentages is not applied to its column.** Wheeler 52 says "in thousands, except monthly
-  payment", and the monthly payments are still shown in thousands.
+  payment", and the monthly payments are still shown in thousands. CSG 9 does the same with "except DBOs", a number of days.
+- **One fix for both was tried on 2 January 2027 and undone.** It showed "not stated" for figures with decimals beside whole large
+  amounts, and for columns that the exception names. It corrected most of these figures, but it also took the correct unit from
+  six figures on Medallion 52: "$0.0 - 79.5" is in thousands there, because other pages give the same value as $79,500.
+  The settings are frozen until the experiments are done.
 - **The unit of the income statement on BCB 9 is "not stated".** The parser lost the first half of "(In Thousands". The table is
   flagged.
 - **The amount of common or preferred stock on a balance sheet is often "not stated".** The row's name holds a par value and a number of

@@ -86,6 +86,11 @@ Trinity 19, 48; Weis 15; Wheeler 37, 39. Flags went from 173 to 169. Four flags 
 (ARCA 52 and 53, BCB 9 and 11), because the wrong unit had caused them. BCB 9 keeps its flag about the unit headings.
 The parser check gives the same results.
 
+**A further fix was tried and undone.** It showed "not stated" for figures with decimals beside whole large amounts, and for columns
+that the exception names. It changed 320 figures in 22 tables. Most had a wrong unit before, but six on Medallion 52 had the correct one.
+Vijay's rule was to undo the fix if it makes any correct unit wrong. The pages are listed in the
+[known weaknesses](known-weaknesses.md).
+
 **Tokens shown to the reader**, as Folio estimates them, without labels. Each passage that a search can find counts once:
 
 | Method | Passages | Average | Largest |
