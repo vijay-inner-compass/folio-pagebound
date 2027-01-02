@@ -3,6 +3,7 @@
 [[questions]]
 id = "EXAMPLE-1"
 quick_check = true
+checked = true
 golden_answer_in_doubt = ""
 
   [[questions.evidence]]

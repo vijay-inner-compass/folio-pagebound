@@ -1,13 +1,15 @@
 """The `folio` command, which Operations uses to run Folio.
 
-Covers FR-001, FR-005, FR-038, FR-039, FR-041 and FR-073, and contracts/operations-workflow.md.
+Covers FR-001, FR-005, FR-024, FR-031, FR-038, FR-039, FR-041, FR-056, FR-072 and FR-073, and contracts/operations-workflow.md.
 Adapted from the reference project. Changed: every line comes from the records and is worded in messages.py.
 """
 import argparse
+import contextlib
 import logging
 from collections import Counter
 
 from . import library_log, messages, paths, settings
+from .records import lock
 from .records.store import Records
 
 
@@ -23,6 +25,9 @@ def main(words: list[str] | None = None) -> None:
         except KeyboardInterrupt:
             screen.line("Stopped. Next: folio run")
             complete = False
+        except lock.Busy as busy:
+            screen.line(str(busy))
+            complete = False
         except Exception as error:  # a code trace would tell Operations nothing, and could show filing text
             logging.getLogger("folio").error("unexpected", exc_info=error)
             screen.line(f"{messages.STOPPED.reason} ({type(error).__name__})")
@@ -36,8 +41,11 @@ def _parser() -> argparse.ArgumentParser:
     """Return the commands and their help."""
     parser = argparse.ArgumentParser(prog="folio", description="Turn company filings into searchable evidence.")
     commands = parser.add_subparsers(required=True, metavar="command")
-    for name, do, what in (("run", run, "process every PDF in the intake folder"),
-                           ("status", status, "show each file with its result"),
+    given = commands.add_parser("run", help="process every PDF in the intake folder")
+    given.add_argument("--practice-stop", metavar="N", type=_batches,
+                       help="for Engineering: stop each upload after N batches, to practise a retry")
+    given.set_defaults(do=run)
+    for name, do, what in (("status", status, "show each file with its result"),
                            ("flags", flags, "show the pages and tables to check"),
                            ("records", show_records, "show runs, AI model calls and uploads")):
         commands.add_parser(name, help=what).set_defaults(do=do)
@@ -48,7 +56,22 @@ def _parser() -> argparse.ArgumentParser:
     given.add_argument("--page", metavar="N", help="the page of the PDF where the name is printed, counted from 1")
     given.add_argument("--by", metavar="PERSON", help="your own name")
     given.set_defaults(do=confirm)
+    given = commands.add_parser("experiment", help="for Engineering: upload one experiment, or save sample passages")
+    given.add_argument("name", nargs="?", metavar="NAME", help="E1, E2, E3 or E4")
+    given.add_argument("--samples", action="store_true", help="only check the filings and save passages to read")
+    given.set_defaults(do=experiment)
+    given = commands.add_parser("score", help="for Engineering: search and score one experiment")
+    given.add_argument("name", metavar="NAME", help="E1, E2, E3 or E4")
+    given.add_argument("--quick-check", action="store_true", help="only the five questions of the quick check")
+    given.set_defaults(do=score)
     return parser
+
+
+def _batches(words: str) -> int:
+    """Return the number of batches for the practice stop. Anything but a whole number above 0 is refused."""
+    if not words.isdecimal() or not int(words):
+        raise argparse.ArgumentTypeError("must be a whole number of batches, 1 or more")
+    return int(words)
 
 
 def _name(records: Records, file_id: str) -> str:
@@ -56,9 +79,19 @@ def _name(records: Records, file_id: str) -> str:
     return records.names(file_id)[-1][0]
 
 
-def run(records: Records, screen, _) -> None:
+def run(records: Records, screen, given) -> None:
     """Process the intake folder, and show each step and then a summary of every file."""
     from .workflow import Workflow  # imported here, because the other commands must start at once
+    shown, changed = _progress(records, screen)
+    Workflow(records, settings.load(), changed, given.practice_stop).run()
+    if not shown:
+        screen.line(f"The intake folder is empty. Put PDFs in {paths.INTAKE}, and run again.")
+        return
+    _summaries(records, screen, shown)
+
+
+def _progress(records: Records, screen):
+    """Return ({run: file name}, a function for the workflow to call after each change). The function shows the change."""
     shown = {}
 
     def changed(name: str, number: int) -> None:
@@ -75,14 +108,65 @@ def run(records: Records, screen, _) -> None:
         elif steps[-1]["state"] == "done" or steps[-1]["done"]:
             screen.line(messages.step_line(steps[-1]), passing=steps[-1]["state"] == "running")
 
-    Workflow(records, settings.load(), changed).run()
-    if not shown:
-        screen.line(f"The intake folder is empty. Put PDFs in {paths.INTAKE}, and run again.")
-        return
+    return shown, changed
+
+
+def _summaries(records: Records, screen, shown: dict[int, str]) -> None:
+    """Show one line for each file that was worked on."""
     screen.line("")
     screen.line("Summary")
     for number, name in shown.items():
         screen.line(messages.summary(name, records.run(number), records.steps(number)))
+
+
+def experiment(records: Records, screen, given) -> bool:
+    """Save the samples, or upload one experiment. Return False if it is refused or not complete."""
+    from .evaluation import experiments  # imported here, like the workflow
+    try:
+        if given.samples and not given.name:
+            return experiments.samples(records, screen.line)
+        experiments.setup_of(None if given.samples else given.name)
+        shown, changed = _progress(records, screen)
+        made = experiments.upload(records, given.name, changed)
+    except experiments.Refused as reason:
+        screen.line(f"Refused: {reason}")
+        return False
+    _summaries(records, screen, shown)
+    screen.line("")
+    screen.line(f"Passages: {made['passages']:,}. Tokens in each: {made['smallest']} to {made['largest']}, middle {made['middle']}.")
+    screen.line(f"Tokens paid so far: {made['tokens_paid']:,}. Time so far: {messages.duration(made['seconds'])}.")
+    if made["missing"]:
+        screen.line(f"{given.name} is not complete: {', '.join(made['missing'])}. Next: folio experiment {given.name}")
+        return False
+    screen.line(f"{given.name} is complete.")
+    return True
+
+
+def score(records: Records, screen, given) -> bool:
+    """Score one experiment, and show only totals and the IDs of incomplete questions. Return False if it is refused."""
+    from .evaluation import experiments
+    try:
+        made = experiments.score_experiment(records, given.name, given.quick_check)
+    except experiments.Refused as reason:
+        screen.line(f"Refused: {reason}")
+        return False
+    asked = made["questions"]
+    screen.line(f"{given.name}{', quick check' if given.quick_check else ''}")
+    for words, key in (("Complete evidence", "complete"), ("Hit Rate@3", "hits"), ("Source pages right", "pages_right"),
+                       ("Breaks the evidence rules", "breaks_rules")):
+        screen.line(f"{words}: {made[key]} of {asked}")
+    screen.line(f"Misleading passages found by the program: {made['misleading']}")
+    if "child" in made:
+        child = made["child"]
+        screen.line(f"The child alone: complete {child['complete']}, hits {child['hits']}, pages right {child['pages_right']}")
+    if made["incomplete"]:
+        screen.line("Not complete:")
+    for key, cause in made["incomplete"].items():
+        screen.line(f"  {key}: {cause}")
+    if made["note"]:
+        screen.line(made["note"])
+    screen.line("The full output is in data/experiments/. Do not share it.")
+    return True
 
 
 def confirm(records: Records, screen, given) -> bool:
@@ -105,7 +189,9 @@ def _latest(records: Records) -> list[dict]:
 
 
 def status(records: Records, screen, _) -> None:
-    """Show each file with its result, and who found its company."""
+    """Show each file with its result, and who found its company. A run that stopped without a word shows as failed."""
+    with contextlib.suppress(lock.Busy), lock.hold(records):
+        pass  # taking the lock is enough: it closes the records of a stopped run
     latest = _latest(records)
     if not latest:
         screen.line("No files yet. Put PDFs in the intake folder, then: folio run")

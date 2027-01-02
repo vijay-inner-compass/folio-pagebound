@@ -1,8 +1,10 @@
-"""Take every file in the intake folder from PDF to confirmed records, in 8 steps.
+"""Take every file in a folder from PDF to confirmed records, in 8 steps.
 
-Covers FR-001, FR-005, FR-026, FR-034, FR-036, FR-049, FR-060 and FR-073, and plan section 1.
+Covers FR-001, FR-005, FR-023 to FR-026, FR-034, FR-036, FR-049, FR-055, FR-060, FR-072 and FR-073, and plan section 1.
 Adapted from the reference project. Changed: 8 named steps that are recorded while they run, files that need a person
 are kept apart from failures, private filings stay in a private folder, and a company can be confirmed by a person.
+Old records are deleted only after every new one is confirmed, and only one run can be in progress. The experiments use
+this same workflow with their own folder and namespace, so that there is no second pipeline.
 """
 import logging
 import shutil
@@ -14,6 +16,7 @@ from .intake import check, sort
 from .labels import facts, passages
 from .parsing import assemble, readers
 from .parsing.page_text import file_id
+from .records import lock
 from .records.store import NO_TEXT, Records
 from .storage import embed, index
 
@@ -52,21 +55,35 @@ class _Steps:
 
 
 class Workflow:
-    """One run over the intake folder. All its filings share one token limit and one connection."""
+    """One run over a folder. All its filings share one token limit and one connection."""
 
-    def __init__(self, records: Records, rules: dict, changed=lambda name, run: None):
-        """Take the records, the settings, and what to call with (file name, run number) after each change."""
+    def __init__(self, records: Records, rules: dict, changed=lambda name, run: None, stop_after: int | None = None,
+                 folder: Path | None = None, namespace: str | None = None):
+        """Take the records, the settings, and what to call with (file name, run number) after each change.
+
+        stop_after is the practice stop: every upload stops after that many batches, if passages are left.
+        folder and namespace are for the experiments. Without them, it is the intake folder, and "live" or "trial".
+        """
         self.records, self.rules, self.changed = records, rules, changed
         self.version = settings.version(rules)
         # Analysts rely on "live", so only approved settings may write there (FR-049).
-        self.namespace = "live" if settings.approved(rules) else "trial"
+        self.namespace = namespace or ("live" if settings.approved(rules) else "trial")
+        self.folder = folder or paths.INTAKE
         self.budget = embed.Budget(rules["limits"]["tokens_per_run"])
-        self.client, self.readers = None, {}
+        self.client, self.readers, self.stop_after = None, {}, stop_after
 
     def run(self) -> list[int]:
-        """Process every file in the intake folder, and return the number of each run. One bad file stops no other."""
-        paths.INTAKE.mkdir(parents=True, exist_ok=True)
-        files = sorted(p for p in paths.INTAKE.iterdir()
+        """Process every file in the folder, and return the number of each run. One bad file stops no other.
+
+        Raises lock.Busy, and does nothing, if another run is in progress.
+        """
+        with lock.hold(self.records):
+            return self.all_files()
+
+    def all_files(self) -> list[int]:
+        """Process every file. Only for a caller that holds the lock."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        files = sorted(p for p in self.folder.iterdir()
                        if p.is_file() and not p.name.startswith(".") and p.suffix != ".part")  # still being saved
         return [self._one(path) for path in files]
 
@@ -84,11 +101,10 @@ class Workflow:
         steps = _Steps(self.records, run, lambda: self.changed(path.name, run))
         steps.start("Identify")
         status = self.records.status(*place)
-        if status == "succeeded":
+        # A version that was replaced since has no records left in Pinecone, so it must be stored again.
+        if status == "succeeded" and self.records.active_version(known, self.namespace) == self.version:
             steps.end("skipped")
             return self._finish(path, run, "skipped", messages.ALREADY_DONE, begun)
-        if status == "processing":  # an earlier run stopped without a word
-            self.records.set_status(*place, "failed")
         self.records.set_status(*place, "processing")
         result, problem = "succeeded", None
         try:
@@ -99,7 +115,7 @@ class Workflow:
         except messages.NeedsReview as ended:
             result, problem = "needs review", ended.problem
         except Exception as error:  # whatever happens to one file, the next one must still be processed
-            result, problem = "failed", _problem(error)
+            result, problem = "failed", problem_of(error)
         except BaseException:  # Ctrl+C: leave a true record, and then stop
             self.records.set_status(*place, "failed")
             steps.end("failed", messages.STOPPED.next)
@@ -119,6 +135,34 @@ class Workflow:
     def _process(self, path: Path, place: tuple, steps: _Steps, begun: float) -> None:
         """Do steps 2 to 8. Raises NeedsReview for a person, or any other error for a failure."""
         identity = place[0]
+        blocks, about, choice = self.read(path, identity, steps)
+        given = (blocks, about, identity, self.version, choice, self.rules["embedding"]["max_input_tokens"])
+        rows = passages.build(*given)
+        self.records.save_passages(rows)
+        self.records.save_sub_sections(passages.sub_sections(*given))
+        steps.end(passages=len(rows))
+
+        steps.start("Embed")
+        self.client = self.client or embed.connect()
+        used = embed.embed(self.client, self.records, self.rules, [r["embedded_text"] for r in rows], self.budget,
+                           sleep=wait, progress=steps.progress)
+        steps.end(embedded=used["new"], reused=len(rows) - used["new"])
+
+        steps.start("Upload")
+        target = self._upload(rows, place, steps)
+
+        steps.start("Finish")
+        self.records.set_active_version(identity, self.namespace, self.version)
+        for old in self.records.other_versions(*place):  # before the success, so that a retry finishes this too
+            index.delete(target, self.namespace, [p["record_id"] for p in self.records.passages(identity, old)], wait)
+        self.records.set_status(*place, "succeeded")  # refused unless every passage sent is confirmed
+        steps.end(result="Succeeded", time=messages.duration(time.perf_counter() - begun))
+
+    def read(self, path: Path, identity: str, steps) -> tuple[list[dict], dict, dict]:
+        """Do steps 2 to 4 and find the company. Return the blocks, the facts and the settings for the type.
+
+        Nothing is sent. Step 5 is begun and not ended. Raises NeedsReview for a person. steps is told of each step.
+        """
         steps.start("Check")
         found = check.check(path)
         kept = _keep(path, identity)  # from here on, the filing no longer depends on the intake folder
@@ -141,24 +185,7 @@ class Workflow:
                   **({"fallback": fallback} if fallback else {}))
 
         steps.start("Chunk and label")
-        about = self._facts(identity, filing_type, built["blocks"])
-        rows = passages.build(built["blocks"], about, identity, self.version, choice)
-        self.records.save_passages(rows)
-        steps.end(passages=len(rows))
-
-        steps.start("Embed")
-        self.client = self.client or embed.connect()
-        used = embed.embed(self.client, self.records, self.rules, [r["embedded_text"] for r in rows], self.budget,
-                           sleep=wait, progress=steps.progress)
-        steps.end(embedded=used["new"], reused=len(rows) - used["new"])
-
-        steps.start("Upload")
-        self._upload(rows, place, steps)
-
-        steps.start("Finish")
-        self.records.set_status(*place, "succeeded")  # refused unless every passage sent is confirmed
-        self.records.set_active_version(identity, self.namespace, self.version)
-        steps.end(result="Succeeded", time=messages.duration(time.perf_counter() - begun))
+        return built["blocks"], self._facts(identity, filing_type, built["blocks"]), choice
 
     def _reader(self, parser: str):
         """Return a parser that is made at its first use, and only once, because loading Docling is slow."""
@@ -206,15 +233,20 @@ class Workflow:
             raise messages.NeedsReview(messages.NO_COMPANY)
         return {**found, "company": confirmed["company"], "company_source": passages.CONFIRMED_BY_A_PERSON}
 
-    def _upload(self, rows: list[dict], place: tuple, steps: _Steps) -> None:
-        """Send the passages and confirm each one. Raises Failed if one is missing. Records the counts either way."""
+    def _upload(self, rows: list[dict], place: tuple, steps: _Steps):
+        """Send the passages, confirm each one, and return the open index. Raises Failed if one is missing.
+
+        The counts are recorded either way.
+        """
         ids, sent, target = [row["record_id"] for row in rows], 0, None
 
         def progress(done: int, total: int) -> None:
-            """Remember how many were sent, in case the next batch fails."""
+            """Remember how many were sent, in case the next batch fails. Here the practice stop takes effect."""
             nonlocal sent
             sent = done
             steps.progress(done, total)
+            if self.stop_after and self.stop_after * index.UPSERT_BATCH <= done < total:
+                raise messages.Failed(messages.PRACTICE_STOP)
 
         progress(0, len(ids))
         try:
@@ -231,6 +263,7 @@ class Workflow:
         if confirmed < sent:
             raise messages.Failed(messages.NOT_CONFIRMED)
         steps.end()
+        return target
 
 
 def _keep(path: Path, identity: str) -> Path:
@@ -244,7 +277,7 @@ def _keep(path: Path, identity: str) -> Path:
     return kept
 
 
-def _problem(error: Exception) -> messages.Problem:
+def problem_of(error: Exception) -> messages.Problem:
     """Return the fixed words for an error. An error without words of its own is noted in the library log."""
     if isinstance(error, messages.Ended):
         return error.problem

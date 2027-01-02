@@ -19,8 +19,8 @@ SHARED_RULES = ("parsing/page_text.py", "parsing/readers.py", "parsing/tables.py
                 "labels/facts.py", "labels/passages.py", "chunking/tokens.py")
 # Only the method in use counts. Otherwise a fix to one method would make the others upload again.
 METHOD_RULES = {"even": ("chunking/even.py",),
-                "structure": ("chunking/structure.py", "chunking/split.py"),
-                "parent_child": ("chunking/parent_child.py", "chunking/split.py")}
+                "structure": ("chunking/structure.py", "chunking/split.py", "chunking/even.py"),
+                "parent_child": ("chunking/parent_child.py", "chunking/split.py", "chunking/even.py")}
 
 
 def load(path: Path = None) -> dict:
@@ -65,7 +65,7 @@ def rule_files(settings: dict) -> list[str]:
 def version(settings: dict, code: Path = CODE) -> str:
     """Return the settings version: 10 characters that change when a rule or its code changes.
 
-    The approval, the limits, the index and the number of results are left out, because they do not change
+    The approvals, the limits, the index and the number of results are left out, because they do not change
     any passage. A rule file that does not exist yet is skipped. When it is added, the version changes.
     """
     digest = hashlib.sha256()
@@ -77,6 +77,13 @@ def version(settings: dict, code: Path = CODE) -> str:
             # Git can change line endings on Windows. That is not a changed rule.
             digest.update(name.encode() + path.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:10]
+
+
+def samples_approved(settings: dict) -> bool:
+    """Return True if a person read and approved the sample passages for exactly these rules (T089)."""
+    approval = settings.get("samples_approval") or {}
+    return bool(approval.get("approved_by") and approval.get("date")
+                and version(settings) in approval.get("settings_versions", []))
 
 
 def approved(settings: dict) -> dict | None:

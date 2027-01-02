@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS step (run INTEGER, number INTEGER, name TEXT, state T
     counts TEXT, next_step TEXT, time TEXT, seconds REAL, PRIMARY KEY (run, number));
 CREATE TABLE IF NOT EXISTS passage (record_id TEXT PRIMARY KEY, file_id TEXT, settings_version TEXT, position INTEGER,
     fields TEXT);
+CREATE TABLE IF NOT EXISTS sub_section (sub_section_id TEXT PRIMARY KEY, file_id TEXT, settings_version TEXT, fields TEXT);
 CREATE TABLE IF NOT EXISTS company_confirmation (id INTEGER PRIMARY KEY, file_id TEXT, company TEXT, page INTEGER,
     confirmed_by TEXT, time TEXT, ended TEXT);
 CREATE TABLE IF NOT EXISTS refused_upload (id INTEGER PRIMARY KEY, original_name TEXT, time TEXT, reason TEXT);
@@ -56,7 +57,7 @@ CREATE TABLE IF NOT EXISTS flag (id INTEGER PRIMARY KEY, file_id TEXT, settings_
     table_id TEXT, reason TEXT, time TEXT, UNIQUE (file_id, settings_version, page, table_id, reason));
 CREATE TABLE IF NOT EXISTS saved_embedding (key TEXT PRIMARY KEY, vector BLOB);
 """
-# The passages are left out, because they hold filing text and these records are shown on screen (FR-039).
+# The passages and sub-sections are left out, because they hold filing text and these records are shown on screen (FR-039).
 READABLE = ("filing", "file_name", "state", "filing_run", "step", "refused_upload", "model_call", "upload", "removal",
             "flag", "company_confirmation")
 
@@ -158,6 +159,32 @@ class Records:
         """Set the settings version that analysts search. It replaces the earlier one."""
         self._write("INSERT OR REPLACE INTO active VALUES (?, ?, ?)", file_id, namespace, settings_version)
 
+    def incomplete(self, file_id: str, settings_version: str, namespace: str) -> bool:
+        """Return True if results from this file need the warning that its upload is not complete (FR-025).
+
+        It is asked for the version of the result itself, so older records that are still whole get no warning.
+        """
+        return self.status(file_id, settings_version, namespace) != "succeeded"
+
+    def other_versions(self, file_id: str, settings_version: str, namespace: str) -> list[str]:
+        """Return the other settings versions that this file was ever processed with in a namespace."""
+        return [row[0] for row in self.db.execute(
+            "SELECT settings_version FROM state WHERE file_id = ? AND namespace = ? AND settings_version != ?",
+            (file_id, namespace, settings_version))]
+
+    def end_unfinished(self, first_step: str, reason: str, next_step: str) -> None:
+        """Record every run that is still "processing" as failed. Call it only while no run can be in progress.
+
+        The last step that was recorded is the one that failed. A run that reached no step gets the first one.
+        """
+        for row in self.db.execute("SELECT id FROM filing_run WHERE result = 'processing'").fetchall():
+            if not self.steps(row["id"]):
+                self.start_step(row["id"], 1, first_step)
+            self._write("UPDATE step SET state = 'failed', next_step = ? WHERE run = ? AND number = ?",
+                        next_step, row["id"], self.steps(row["id"])[-1]["number"])
+            self.finish_run(row["id"], "failed", reason)
+        self._write("UPDATE state SET status = 'failed' WHERE status = 'processing'")
+
     # --- Actions ---------------------------------------------------------
 
     def start_run(self, file_id: str, settings_version: str, namespace: str) -> int:
@@ -211,6 +238,29 @@ class Records:
         return [json.loads(row[0]) for row in self.db.execute(
             "SELECT fields FROM passage WHERE file_id = ? AND settings_version = ? ORDER BY position",
             (file_id, settings_version))]
+
+    def passage(self, record_id: str) -> dict | None:
+        """Return one kept passage as it was searched, or None if there is none with this ID."""
+        row = self.db.execute("SELECT fields FROM passage WHERE record_id = ?", (record_id,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_sub_sections(self, sub_sections: list[dict]) -> None:
+        """Keep the sub-sections of parent-child on this computer. They are shown, and never searched."""
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO sub_section VALUES (?, ?, ?, ?)", [
+                (s["sub_section_id"], s["file_id"], s["settings_version"], json.dumps(s, ensure_ascii=False))
+                for s in sub_sections])
+
+    def shown(self, record_id: str) -> dict | None:
+        """Return what a reader sees for a search result: the passage, or the sub-section around it (FR-028).
+
+        The record ID stays that of the passage that was found. None if there is no such passage.
+        """
+        found = self.passage(record_id)
+        if not found or not found["parent_id"]:
+            return found
+        row = self.db.execute("SELECT fields FROM sub_section WHERE sub_section_id = ?", (found["parent_id"],)).fetchone()
+        return {**found, **json.loads(row[0])}
 
     def add_refused_upload(self, original_name: str, reason: str) -> None:
         """Record an upload that was refused. The file itself is not kept."""

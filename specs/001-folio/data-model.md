@@ -24,7 +24,8 @@ skipped run does not change the status. `succeeded` requires sent = confirmed.
 |---|---|
 | record ID | File ID + settings version + position. The same input always gives the same ID |
 | original text | Exactly as in the filing. Never edited |
-| added text | Labels, repeated headings and moved footnotes, each marked as added |
+| added text | Labels and repeated headings, marked as added. Stands above the original text |
+| added below | Footnotes repeated below a part of a split table, marked as added. Otherwise empty |
 | embedded text | What was sent to the model, so a result can be explained |
 | company, company source | The name, and "Found by Folio" or "Confirmed by a person". The source is stored and shown, but is not in the embedded text |
 | kind | Table or commentary |
@@ -35,6 +36,7 @@ skipped run does not change the status. `succeeded` requires sent = confirmed.
 | units, scope | Every unit found, and Consolidated, Company or "not stated". "Group" is never Company. Scope is in the embedded text only when stated |
 | contains a figure | If yes, currency, unit and scope must be shown, or "not stated" |
 | part number | When a table or a long text section is split |
+| unit of every figure | For each table, every figure with the unit that applies to it, or "not stated". Used for scoring |
 | table ID, `has_footnotes`, footnote page | Tables only |
 | parent ID | Parent-child only. Points to a sub-section |
 
@@ -45,7 +47,8 @@ used, and both readings when the fallback ran. Values keep brackets and signs as
 Docling's if the fallback failed or is also doubtful.
 
 ## Sub-section (parent-child only)
-ID, heading path, full original text, pages.
+ID, heading path, full original text, pages, and the same labels as a passage. It is stored and shown, and never embedded or searched.
+A result keeps the record ID of the child that was found.
 
 ## Flag
 Filing, page, table ID if any, and one reason:
@@ -82,7 +85,18 @@ Time, question typed, record IDs returned in order, settings version.
 Settings version, which an approval or the token limit does not change; parsing, chunking and labelling choices for each filing type; recognition rules; scores; approved
 by and date. Only an approved setup is offered to analysts.
 
+## Experiment files (private, in `data/experiments/`)
+| File | Holds |
+|---|---|
+| `E1-upload.json` | Passages and their sizes, estimated tokens, tokens paid and time over all runs, and whether each filing is complete |
+| `E1.json` | Everything that was shown for each of the 30 questions, and the score of the 25 |
+| `E1-quick-check.json` | The same for the five quick-check questions. Never used for a comparison |
+| `E1-totals.json` | Only the totals, for the comparison, with a fingerprint of the marked evidence |
+| `causes.toml` | Written by Vijay: the cause of each incomplete answer |
+
+Scoring again replaces the JSON files. Notes made by hand belong in a file of their own.
+
 ## Golden question and score
-Question ID; answerable or not; marked evidence (text and pages); and for each experiment: completeness, hit,
+Question ID; answerable or not; marked evidence (text and pages), which counts only after a person set `checked = true`; and for each experiment: completeness, hit,
 source accuracy, misleading matches, cause if incomplete, and hand-check result. Parent-child also has a child-only
 score. Questions and evidence are never committed.

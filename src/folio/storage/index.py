@@ -1,4 +1,4 @@
-"""Store passage records in Pinecone, and confirm each one by its ID.
+"""Store passage records in Pinecone, confirm each one by its ID, and find the closest ones.
 
 Covers FR-026 and rule VI, and plan section 5.
 Adapted from the reference project, written for Pinecone 11.1.0. Changed: no filing text in the metadata, records
@@ -61,6 +61,22 @@ def upload(index, namespace: str, passages: list[dict], records: Records, settin
         patiently(lambda: index.upsert(vectors=vectors, namespace=namespace), sleep)
         progress(start + len(vectors), len(passages))
     return len(passages)
+
+
+def delete(index, namespace: str, record_ids: list[str], sleep=time.sleep) -> None:
+    """Delete records by ID. An ID that is not there is ignored, so this can safely be done twice."""
+    for start in range(0, len(record_ids), FETCH_BATCH):
+        part = record_ids[start:start + FETCH_BATCH]
+        patiently(lambda: index.delete(ids=part, namespace=namespace), sleep)
+
+
+def closest(index, namespace: str, values: list[float], number: int, sleep=time.sleep) -> list[tuple[str, float]]:
+    """Return (record ID, similarity) of the closest records to a question, closest first. No filters are used.
+
+    Fewer come back if the namespace holds fewer. The texts are looked up on this computer, by record ID.
+    """
+    reply = patiently(lambda: index.query(vector=values, top_k=number, namespace=namespace), sleep)
+    return [(match.id, match.score) for match in reply.matches]
 
 
 def confirmed_now(index, namespace: str, record_ids: list[str]) -> int | None:

@@ -38,6 +38,7 @@ NOT_OPENED = Problem("This file could not be opened.", "close it in other progra
 PAGE_UNREADABLE = Problem("A page with text could not be read.", "ask Engineering.")
 TOO_LONG = Problem("A passage is too long for the model. Nothing was cut or sent.", "ask Engineering.")
 NOT_CONFIRMED = Problem("Not every passage was confirmed by Pinecone.", "run again later.")
+PRACTICE_STOP = Problem("The upload was stopped on purpose, for practice.", "run again, without the practice stop.")
 STOPPED = Problem("Folio stopped unexpectedly.", "run again. If it stops again, ask Engineering.")
 
 # By kind of storage.embed.ServiceFailed, and "run limit" for LimitReached.
@@ -52,6 +53,11 @@ SERVICE = {
     "wrong index": Problem("The Pinecone index has the wrong size. Nothing was changed.", "ask Engineering."),
     "other": Problem("Pinecone returned an error.", "run again. If it fails again, ask Engineering."),
 }
+
+
+BUSY = "A run is in progress. Try again when it finishes."
+# Shown with every result from a file whose upload failed, until the retry succeeds (FR-025).
+INCOMPLETE_UPLOAD = "The upload of this filing is not complete. Some of its passages may be missing."
 
 
 class Ended(Exception):

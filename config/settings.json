@@ -18,6 +18,7 @@
     "upload_megabytes": 50
   },
   "approval": null,
+  "samples_approval": null,
   "default": {
     "parser": "docling",
     "fallback_parser": "pdfplumber",

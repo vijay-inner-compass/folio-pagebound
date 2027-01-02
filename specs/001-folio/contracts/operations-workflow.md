@@ -12,6 +12,15 @@ Command names are proposals. Operations never edits code.
 | See flags | `folio flags` | File, page, table and reason |
 | See records | `folio records` | Runs, model calls and uploads in plain language |
 
+Only for Engineering:
+
+| Action | Command | Result |
+|---|---|---|
+| Practise a retry | `folio run --practice-stop N` | Each upload stops after N batches of 50 passages, if any are left, and shows as failed. `folio run` then finishes it |
+| Check the filings and save samples | `folio experiment --samples` | Filings without a company are listed and need review. 45 passages are saved in `artifacts/samples/`. Nothing is sent |
+| Upload an experiment | `folio experiment E1` | The same steps as `folio run`, in a namespace of its own. Run it again to continue |
+| Score an experiment | `folio score E1`, with `--quick-check` for five questions | Totals, and the IDs of incomplete questions with their cause |
+
 ## Run summary
 
 Each file shows one result:
@@ -95,6 +104,30 @@ Next: folio run
 The command never suggests a name and sends nothing to Pinecone. In `folio status`, `folio records` and on the page, the
 name is shown as "Confirmed by a person", with the person, time and page. A later run that finds a different company sends the
 filing to review again: "Folio found a different company from the one confirmed".
+
+## Experiments
+
+`folio experiment` and `folio score` use the same lock as `folio run`. Each refusal comes before the first call to Pinecone.
+
+| Case | What the command says |
+|---|---|
+| Another run is in progress | "A run is in progress. Try again when it finishes" |
+| A filing has no company, or was not checked yet | Refused, with the file names and the command for the samples |
+| The samples are not approved for these exact settings | Refused |
+| Fewer than 25 questions are checked and ready | Refused, with the number. The same for the quick check |
+| A filing is not complete in this experiment | Refused, with the file names |
+| The questions do not fit the marked evidence, or are not 30 | Refused, with the IDs or the number |
+
+The screen never shows a question, a golden answer, a figure or which questions have no answer. The full output is in
+`data/experiments/` and must not be shared. Causes are read from `data/experiments/causes.toml`, written by hand:
+
+```text
+[E1]
+Q7 = "Search"
+```
+
+**Samples**: the shortest, the middle and the longest filing among those with a footnote below a table. For each method, the
+middle passage with a table, with a footnote and over two pages, and then passages spread evenly.
 
 ## Library messages
 

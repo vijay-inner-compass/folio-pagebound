@@ -24,6 +24,30 @@ company, file, pages, period, the figure's own unit, and scope when the filing s
   instead of Consolidated, or a forecast shown for a question about a fact. The program finds wrong company and
   period, and wrong scope when both scopes are stated. A person marks the rest.
 
+### How the program applies these rules
+Approved by Vijay Kulkarni on 2027-01-02, before any scoring: most with the build plan, and the last five the same day.
+
+- **Contains a piece of evidence** (a hit): a passage from the right file whose original text holds every value of one
+  marked piece, with the same signs and brackets.
+- **Complete**: every value, period, unit, scope and context item of every piece is found in the passages from the right file.
+  "Not stated" needs nothing.
+- **Own unit**: the unit of the value's row or column, or else the table's main unit. In text, the unit must stand in the
+  same sentence. The same value with two units in one table earns no credit.
+- **Source pages**: every passage that contains a piece has the right company and at least one marked page, and together
+  they cover all marked pages.
+- **Misleading, found by the program**: a company that is not in the evidence; the right company with stated periods, none
+  of which match; or another scope when both are stated.
+- **Breaks the evidence rules** (plan Q7): an even-sized passage gives a marked table value, on a marked page, without the
+  headings of that table.
+- "Filing year" in a label earns no credit for a period, because it is not the period of the figure.
+- The word "Company" in a label earns no credit for the scope. Only the scope that Folio found does.
+- A currency sign is not part of a value, because a parser may put it in a cell of its own. "$(5)" and
+  "(5)" are the same, and "(5)" and "5" are not.
+- "In thousands" and "$000s" are the same unit. A unit without a scale, such as "$", fits only a figure
+  without a scale.
+- A period may be worded longer or shorter. A bare year matches any date in that year, when looking for
+  misleading periods.
+
 ## The 5 unanswerable questions
 A person reviews the three passages and records misleading matches. These are reported separately.
 
@@ -42,7 +66,8 @@ Check in this order and record the first that applies, except that a doubtful go
 1. Remove any setup that breaks the evidence rules (plan Q7).
 2. Rank by completeness.
 3. If the top two are within one question, choose the simpler and more reliable. Simplest first: even-sized,
-   structure-aware, parent-child.
+   structure-aware, parent-child. Every setup within one question of the best counts as tied. Between the two even-sized
+   setups, the more complete one is chosen, and if they are equal, the one without embedded labels.
 4. Record the trade-off and the rejected options.
 5. Use a different setup for one filing type only if it leads by more than one question for that type.
 

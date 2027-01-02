@@ -8,7 +8,7 @@ main setting is missing from this guide.
 - Folio makes a **settings version** from the rules that affect passages, and from the code for those rules. A new
   version means that every filing is processed again, and new records replace the old ones.
 - A new version is not approved. Analysts cannot rely on it until Vijay Kulkarni approves it (FR-049).
-- `approval`, `limits`, `index` and `search` do not change the version, because they do not change any passage.
+- `approval`, `samples_approval`, `limits`, `index` and `search` do not change the version, because they do not change any passage.
 
 ## `settings.json`
 
@@ -19,6 +19,7 @@ main setting is missing from this guide.
 | `search` | How many passages a search shows | Three, by rule VIII |
 | `limits` | `tokens_per_run` stops a run before it uses too much of the monthly allowance. `upload_megabytes` is the largest file the page accepts | 500,000 until E1 is measured (Q5). 50 MB, because the largest supplied filing is 1.6 MB (Q21) |
 | `approval` | Who approved which settings version, and when. `null` means "Not approved yet" | Only Vijay fills this in: `settings_version`, `approved_by` and `date`. It stops counting when a rule changes |
+| `samples_approval` | Who read and approved the sample passages, and for which settings versions. `null` means that no experiment may be uploaded | Only Vijay fills this in: `settings_versions`, `approved_by` and `date`. `folio experiment --samples` shows the versions. It stops counting when a rule changes |
 | `default` | The parser, the fallback parser, the chunking method and the labels for every filing | Even-sized with labels, until the experiments show what is better |
 | `filing_types` | For each type: `recognition`, the rules that recognise it, and `different_settings`, if it needs any | A type gets different settings only if they lead by more than one question (FR-032). See "Inside `recognition`" |
 

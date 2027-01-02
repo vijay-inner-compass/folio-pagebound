@@ -34,6 +34,17 @@ Still not recognised:
 - **A name without text cannot be confirmed**, for example a name that is only in a logo or on a scanned page. Choose
   another page where the name is printed as text.
 
+## Chunking and scoring
+
+- **Until the heading rule is written (T053), every heading is "level unclear".** Structure-aware then joins nothing across
+  a heading, and its passages are shorter than they will be.
+- **Even-sized passages can lose the headings of a table**, because they may cut through it. Scoring reports each case.
+- **A filing of 50 passages or fewer cannot be stopped halfway** with the practice stop, because it is sent in one batch.
+- **A score does not check the company on its own.** The form has no field for the company, so a passage is compared with
+  the company in Folio's own records for that file. A person must notice a company that is wrong there.
+- **The program checks the value and the period separately, so a value under the wrong year can count as complete.** Vijay
+  checks this by hand, in five questions chosen at random in each experiment (T069).
+
 ## Types of filing
 
 - Folio knows annual and quarterly reports. Any other type goes to a person.

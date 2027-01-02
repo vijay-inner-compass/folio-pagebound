@@ -1,10 +1,11 @@
 """Shared stand-ins for all tests.
 
 Covers FR-058 and rule XI: no test may reach Pinecone or the internet, and every figure is made up.
-Adapted from the reference project: the Pinecone stand-in. Changed: it can also read back, delete, hide
-records and fail with a chosen code. The PDF maker and the page makers are new.
+Adapted from the reference project: the Pinecone stand-in. Changed: it can also read back, delete, search,
+hide records and fail with a chosen code. The PDF maker and the page makers are new.
 """
 import hashlib
+import math
 import socket
 from types import SimpleNamespace as Thing
 
@@ -34,7 +35,7 @@ class FakePinecone:
         """Takes how many calls should fail first, the index size to report, and the error code to fail with."""
         self.data, self.made, self.embedded = {}, [], []
         self.failures, self.dimension, self.code = fail_first, dimension, code
-        self.parameters, self.hidden = [], set()
+        self.parameters, self.hidden, self.searched = [], set(), []
         self.inference = Thing(embed=self._embed)
 
     def _embed(self, model, inputs, parameters):
@@ -82,6 +83,15 @@ class FakePinecone:
         """Remove records by ID. An unknown ID is ignored, as in Pinecone."""
         for record in ids:
             self.data.get(namespace, {}).pop(record, None)
+
+    def query(self, vector, top_k, namespace):
+        """Return the closest records first, by the cosine of the angle between the numbers, as the real index does."""
+        def likeness(other):
+            """Return the cosine between the question and one record."""
+            return math.sumprod(vector, other) / (math.hypot(*vector) * math.hypot(*other))
+        self.searched.append(namespace)
+        found = [Thing(id=i, score=likeness(v["values"])) for i, v in self.data.get(namespace, {}).items()]
+        return Thing(matches=sorted(found, key=lambda m: -m.score)[:top_k])
 
 
 @pytest.fixture
@@ -198,8 +208,10 @@ def desk(tmp_path, pinecone, monkeypatch):
     from folio.parsing import readers
     from folio.records.store import Records
     from folio.storage import embed
-    for name in ("INTAKE", "LIVE", "FILINGS", "PARSED"):
+    for name in ("INTAKE", "LIVE", "FILINGS", "PARSED", "ARTIFACTS", "EXPERIMENT_RESULTS"):
         monkeypatch.setattr(paths, name, tmp_path / name.lower())
+    monkeypatch.setattr(paths, "EVIDENCE_FILE", tmp_path / "evidence" / "evidence.toml")
+    monkeypatch.setattr(paths, "QUESTIONS_FILE", tmp_path / "questions" / "questions.csv")
     paths.INTAKE.mkdir()
     paths.FILINGS.mkdir()
     monkeypatch.setattr(paths, "RECORDS", paths.LIVE / "folio.sqlite")
@@ -219,3 +231,17 @@ def desk(tmp_path, pinecone, monkeypatch):
         made = Workflow(records, rules or settings.load()).run()
         return {records.names(r["file_id"])[-1][0]: r for r in map(records.run, made)}
     return Thing(add=add, run=run, pinecone=pinecone, records=lambda: Records(paths.RECORDS), paths=paths)
+
+
+@pytest.fixture
+def small(desk, monkeypatch):
+    """Give a test a desk whose settings cut very small passages and send one at a time, so an upload has many steps."""
+    from folio import settings
+    from folio.storage import index
+    rules = settings.load()
+    rules["default"]["chunking"].update(size=40, overlap=0)
+    monkeypatch.setattr(settings, "load", lambda path=None: rules)
+    monkeypatch.setattr(index, "UPSERT_BATCH", 1)
+    desk.rules = rules
+    desk.stored = lambda namespace="trial": set(desk.pinecone.data.get(namespace, {}))
+    return desk
