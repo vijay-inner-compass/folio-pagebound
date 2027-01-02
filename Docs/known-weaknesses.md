@@ -2,7 +2,13 @@
 
 Where Folio can be wrong or incomplete (FR-050). Always check a figure on its PDF page.
 
-This list is not finished. It is completed with the operating guide (T078).
+## Most important for analysts
+
+- **Folio always shows three passages, even if none answers the question.** The closest passage is not always a good one.
+- **No setup is approved yet.** How often Folio finds complete evidence: to be added after scoring.
+- **A table without a flag can still be wrong.** The checks find known kinds of mistakes only. They compare the table with the text
+  inside the PDF, so if that text is wrong, nothing is flagged.
+- **A table can show a change, but not the reason.** Look for the reason in the text of the filing.
 
 ## Filings unlike the 10 supplied ones
 
@@ -65,11 +71,11 @@ Still not recognised:
 - **A shaded table can be unreadable for the fallback parser (Weis 4).** pdfplumber reads each shaded row as a table of its
   own, without headings, so it cannot help when Docling is doubtful. One fix was tried and undone: it failed on its test
   page (BCB 8), and on other pages it lost dates and units from headings (BCB 25 and 27) and cut row names in half
-  (Atreca 85). The table stays flagged.
+  (Atreca 85). The table stays flagged. On 2 January 2027 Vijay Kulkarni decided not to try again.
 - **Heading lines can be mixed into the first row (Weis 4).** That row then has the wrong name, so a search for it may fail.
   The table is flagged.
 - **Merged rows are not always split (Wheeler 69).** Folio splits them only if every word fits. On this page Docling lost
-  some currency signs, so the last three rows, with two totals, stay merged. The table is flagged.
+  some currency signs, so the last three rows, with two totals, stay merged. The table is flagged. Vijay decided the same here.
 - **A heading over several columns can be cut in two (Wheeler 69).** The figures are right, but the heading of each column is
   incomplete.
 - **A page that is printed sideways is not read correctly (Medallion 26).** The table is flagged.
@@ -79,3 +85,13 @@ Still not recognised:
 - Folio knows annual and quarterly reports. Any other type goes to a person.
 - None of the 10 supplied filings is a quarterly report, so that rule was tested only with made-up text.
 - An annual report with many quarterly tables may go to a person, because both types could fit.
+
+- Scanned pages are not read. A filing with text on at least half its pages is processed, and each page without text is
+  flagged.
+- Only English filings are processed.
+
+## The pilot
+
+- **The setups are compared on the same 10 filings for which the rules were written.** New filings may give lower scores.
+- **The page has no login.** Anyone who can use this computer can add filings and search.
+- **Searching and adding filings need Pinecone.** Without it, only earlier searches, statuses, flags and records can be seen.

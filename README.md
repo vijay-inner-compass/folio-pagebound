@@ -6,7 +6,8 @@ finds evidence. It does not write answers.
 
 It is a pilot for Marrow Street Research, a fictional client, using 10 public company filings in English.
 
-**Status:** plan approved on 1 January 2027. Tasks come next. Nothing has been built yet.
+**Status on 2 January 2027:** the command workflow, the local page, the parser check and the documents are built.
+The experiments have not been run yet, so there are no scores and no setup is approved.
 
 | Document | What it holds |
 |---|---|

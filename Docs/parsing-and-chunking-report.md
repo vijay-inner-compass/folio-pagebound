@@ -43,6 +43,9 @@ flag; a fix that fails on its test page or harms another page is undone.
 | On the page where it was found | Not solved: Docling lost currency signs there, so not every word fits | Solved, but the fix was undone |
 | **Result** | **Kept** | **Undone. Known weakness** |
 
+**Decision by Vijay Kulkarni on 2 January 2027:** no second attempt. Both stay known weaknesses, and the parsing settings are
+final.
+
 ## Flags before and after
 
 | Filing | Before | After | New flags |

@@ -7,6 +7,8 @@ main setting is missing from this guide.
 
 - Folio makes a **settings version** from the rules that affect passages, and from the code for those rules. A new
   version means that every filing is processed again, and new records replace the old ones.
+- **The parsing settings are final since 2 January 2027** (version `ad1a135f2a`). Ask Vijay Kulkarni before any change that gives a
+  new version.
 - A new version is not approved. Analysts cannot rely on it until Vijay Kulkarni approves it (FR-049).
 - `approval`, `samples_approval`, `limits`, `index` and `search` do not change the version, because they do not change any passage.
 
@@ -27,7 +29,7 @@ main setting is missing from this guide.
 
 | Setting | Meaning | Why this value |
 |---|---|---|
-| `parser`, `fallback_parser` | Who reads the pages first, and who reads them if that fails or a table is doubtful | Docling, then pdfplumber. Confirmed or changed in T055 |
+| `parser`, `fallback_parser` | Who reads the pages first, and who reads them if that fails or a table is doubtful | Docling, then pdfplumber. Approved by Vijay on 2027-01-02 (T055) |
 | `chunking.method` | `even`, `structure` or `parent_child` | See plan section 3 |
 | `chunking.size` | The most tokens in a passage of text | 512 (Q4) |
 | `chunking.overlap` | Tokens repeated from the passage before. Only for `even` | 64 (Q4), so that a sentence at a cut is whole in one of the two |
@@ -46,7 +48,7 @@ at it. Each sign has a `pattern` (the words to look for), `first_pages` (`null` 
 | Annual | "year ended" 5 times | The lowest count in the 10 filings is 11 |
 | Annual, never | "quarterly period ended" on the first 3 pages | The cover of a quarterly report says this. None of the 10 does |
 | Annual, never | "three, six or nine months ended" 20 times | The highest count in the 10 filings is 2 |
-| Quarterly | "quarterly report", "quarterly period ended" or "10-Q" on the first 3 pages | Annual reports also name quarterly reports, but later |
+| Quarterly | "quarterly report", "quarterly period ended" or "10-Q" on the first 3 pages | Annual reports rarely name one so early. Two of the 10 do, so the next sign is needed too |
 | Quarterly | "three, six or nine months ended" 3 times | **Tested only with made-up text.** None of the 10 filings is quarterly |
 
 ## `.streamlit/config.toml`
